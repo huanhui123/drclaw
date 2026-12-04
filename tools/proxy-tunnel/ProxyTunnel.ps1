@@ -38,8 +38,9 @@ function Read-Config {
         } catch { }
     }
     return [pscustomobject]@{
-        Server      = '8.138.244.85'
+        Server      = '110.41.20.134'
         User        = 'root'
+        Password    = ''
         LocalPort   = 12334
         RemotePort  = 7890
         AutoRetry   = $true
@@ -50,6 +51,7 @@ function Save-Config {
     $data = [pscustomobject]@{
         Server     = $txtServer.Text.Trim()
         User       = $txtUser.Text.Trim()
+        Password   = $txtPassword.Text
         LocalPort  = $txtLocalPort.Text.Trim()
         RemotePort = $txtRemotePort.Text.Trim()
         AutoRetry  = $chkAutoRetry.Checked
@@ -84,6 +86,19 @@ function Get-IntPort {
     return $Fallback
 }
 
+function Get-HostKeyFingerprint {
+    # plink -batch 不认识未知主机，先用 ssh-keyscan 取公钥、算出 SHA256 指纹，
+    # 再通过 -hostkey 传给 plink，等价于一次性的严格校验。
+    param([string]$Server)
+    try {
+        $line = & ssh-keyscan -T 8 -t ed25519,rsa $Server 2>$null | Select-Object -First 1
+        if (-not $line) { return $null }
+        $fp = $line | & ssh-keygen -lf - 2>$null
+        if ($fp -match '(SHA256:[A-Za-z0-9+/=]+)') { return $Matches[1] }
+    } catch { }
+    return $null
+}
+
 function Start-Tunnel {
     if ($script:SshProcess -and -not $script:SshProcess.HasExited) {
         Add-Log '隧道已经在运行'
@@ -99,6 +114,7 @@ function Start-Tunnel {
 
     $localPort = Get-IntPort $txtLocalPort.Text 12334
     $remotePort = Get-IntPort $txtRemotePort.Text 7890
+    $password = $txtPassword.Text
     Save-Config
 
     $script:ErrFile = Join-Path $script:ConfigDir ('tunnel-{0}.log' -f (Get-Date -Format 'HHmmss'))
@@ -106,21 +122,52 @@ function Start-Tunnel {
     $script:UserStopped = $false
     $script:ReconnectAt = $null
 
-    # BatchMode=yes 让"没配免密"直接失败并报错，而不是卡在密码提示上
-    $sshArgs = @(
-        '-N',
-        '-R', "${remotePort}:127.0.0.1:${localPort}",
-        '-o', 'ExitOnForwardFailure=yes',
-        '-o', 'ServerAliveInterval=30',
-        '-o', 'ServerAliveCountMax=3',
-        '-o', 'StrictHostKeyChecking=accept-new',
-        '-o', 'BatchMode=yes',
-        "$user@$server"
-    )
+    $exe = $null
+    $launchArgs = $null
+
+    if ($password) {
+        # 密码模式。原生 ssh.exe 无法从命令行接收密码，改用 PuTTY 的 plink。
+        $exe = Join-Path $PSScriptRoot 'plink.exe'
+        if (-not (Test-Path $exe)) {
+            Set-Status '缺少 plink.exe' ([System.Drawing.Color]::Firebrick)
+            Add-Log "程序目录下找不到 plink.exe，无法使用密码登录：$exe"
+            return
+        }
+        Add-Log '正在获取服务器主机密钥…'
+        $fingerprint = Get-HostKeyFingerprint -Server $server
+        if (-not $fingerprint) {
+            Set-Status '主机密钥获取失败' ([System.Drawing.Color]::Firebrick)
+            Add-Log 'ssh-keyscan 未能取回主机密钥，无法校验服务器身份，已中止'
+            return
+        }
+        Add-Log "主机密钥 $fingerprint"
+        $launchArgs = @(
+            '-ssh', '-N', '-batch',
+            '-R', "${remotePort}:127.0.0.1:${localPort}",
+            '-P', '22',
+            '-l', $user,
+            '-pw', $password,
+            '-hostkey', $fingerprint,
+            $server
+        )
+    } else {
+        # 未填密码：沿用 ssh 密钥认证，BatchMode 让"没配免密"直接失败而不是卡住
+        $exe = 'ssh.exe'
+        $launchArgs = @(
+            '-N',
+            '-R', "${remotePort}:127.0.0.1:${localPort}",
+            '-o', 'ExitOnForwardFailure=yes',
+            '-o', 'ServerAliveInterval=30',
+            '-o', 'ServerAliveCountMax=3',
+            '-o', 'StrictHostKeyChecking=accept-new',
+            '-o', 'BatchMode=yes',
+            "$user@$server"
+        )
+    }
 
     try {
-        $script:SshProcess = Start-Process -FilePath 'ssh.exe' `
-            -ArgumentList $sshArgs `
+        $script:SshProcess = Start-Process -FilePath $exe `
+            -ArgumentList $launchArgs `
             -PassThru `
             -WindowStyle Hidden `
             -RedirectStandardError $script:ErrFile `
@@ -128,10 +175,11 @@ function Start-Tunnel {
             -ErrorAction Stop
         $script:StartedAt = Get-Date
         Set-Status '连接中…' ([System.Drawing.Color]::DarkOrange)
-        Add-Log "正在连接 $user@$server（本地 $localPort → 服务器 $remotePort）"
+        $mode = if ($password) { '密码' } else { '密钥' }
+        Add-Log "正在连接 $user@$server（$mode 认证，本地 $localPort → 服务器 $remotePort）"
     } catch {
         Set-Status '启动失败' ([System.Drawing.Color]::Firebrick)
-        Add-Log "无法启动 ssh.exe：$($_.Exception.Message)"
+        Add-Log "无法启动 $exe：$($_.Exception.Message)"
     }
 }
 
@@ -241,8 +289,13 @@ $txtServer = New-TextBox $config.Server 110 26 280
 $grpConn.Controls.Add($txtServer)
 
 $grpConn.Controls.Add((New-Label 'SSH 用户' 16 62 90))
-$txtUser = New-TextBox $config.User 110 60 120
+$txtUser = New-TextBox $config.User 110 60 90
 $grpConn.Controls.Add($txtUser)
+
+$grpConn.Controls.Add((New-Label '密码' 208 62 40))
+$txtPassword = New-TextBox ([string]$config.Password) 250 60 190
+$txtPassword.UseSystemPasswordChar = $true
+$grpConn.Controls.Add($txtPassword)
 
 $grpConn.Controls.Add((New-Label '本地代理端口' 16 96 90))
 $txtLocalPort = New-TextBox $config.LocalPort 110 94 80
@@ -252,7 +305,7 @@ $grpConn.Controls.Add((New-Label '服务器端口' 210 96 80))
 $txtRemotePort = New-TextBox $config.RemotePort 296 94 80
 $grpConn.Controls.Add($txtRemotePort)
 
-$grpConn.Controls.Add((New-Label '服务器端还需一次性配置 socat 转发，见同目录 README' 16 122 500))
+$grpConn.Controls.Add((New-Label '留空密码则用 SSH 密钥；密码只保存在本机配置文件中' 16 122 500))
 
 $grpAction = New-Object System.Windows.Forms.GroupBox
 $grpAction.Text = '操作'
