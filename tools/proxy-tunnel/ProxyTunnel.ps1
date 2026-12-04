@@ -3,9 +3,12 @@
     Dr. Claw 代理隧道
     -----------------
     在本地电脑和服务器之间建立 SSH 反向隧道，让服务器上的容器可以把
-    WebFetch / WebSearch 请求转发回本机的代理（Clash 等）。
+    WebFetch / WebSearch 请求转发回本机的代理（Hiddify / Clash 等）。
 
-        ［本机 Clash］ ← ［服务器 127.0.0.1:7890］ ← ［SSH 隧道］ ← 本程序
+        ［容器］→［服务器 :7890］→［SSH 隧道］→［本机 :12334 Hiddify］→［境外站点］
+
+    本地端口默认 12334，即 Hiddify 的混合代理端口；若你用的是 Clash，
+    把它改成 7890 即可。
 
     前提：本机已能通过 SSH 免密登录服务器（界面上有「配置免密登录」按钮）。
 #>
@@ -37,7 +40,7 @@ function Read-Config {
     return [pscustomobject]@{
         Server      = '8.138.244.85'
         User        = 'root'
-        LocalPort   = 7890
+        LocalPort   = 12334
         RemotePort  = 7890
         AutoRetry   = $true
     }
@@ -94,7 +97,7 @@ function Start-Tunnel {
         return
     }
 
-    $localPort = Get-IntPort $txtLocalPort.Text 7890
+    $localPort = Get-IntPort $txtLocalPort.Text 12334
     $remotePort = Get-IntPort $txtRemotePort.Text 7890
     Save-Config
 
@@ -147,7 +150,7 @@ function Stop-Tunnel {
 }
 
 function Test-LocalProxy {
-    $port = Get-IntPort $txtLocalPort.Text 7890
+    $port = Get-IntPort $txtLocalPort.Text 12334
     $client = New-Object System.Net.Sockets.TcpClient
     try {
         $pending = $client.BeginConnect('127.0.0.1', $port, $null, $null)

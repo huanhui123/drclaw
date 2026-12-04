@@ -35,6 +35,14 @@ services:
       OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
       OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
 
+      # Outbound HTTP proxy for WebFetch / WebSearch only. Model calls stay
+      # direct so a dead proxy cannot break chatting, and DeepSeek never gets
+      # routed overseas by accident.
+      # Point this at the SSH reverse tunnel: Hiddify on the host listens on
+      # 12334, the tunnel exposes it as 172.17.0.1:7890 inside containers.
+      HTTPS_PROXY: "${HTTPS_PROXY:-}"
+      HTTP_PROXY: "${HTTP_PROXY:-}"
+
     volumes:
       # Database, JWT secret, session transcripts, CLI credentials.
       - drclaw-data:/data
