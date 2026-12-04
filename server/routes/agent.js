@@ -12,10 +12,11 @@ import { queryCodex } from '../openai-codex.js';
 import { spawnGemini } from '../gemini-cli.js';
 import { queryGeminiApi } from '../gemini-api.js';
 import { queryOpenRouter } from '../openrouter.js';
+import { queryDeepSeek } from '../deepseek.js';
 import { queryLocalGPU } from '../local-gpu.js';
 import { spawnNanoClaudeCode } from '../nano-claude-code.js';
 import { Octokit } from '@octokit/rest';
-import { CODEX_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../shared/modelConstants.js';
+import { CODEX_MODELS, DEEPSEEK_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../shared/modelConstants.js';
 import { IS_PLATFORM } from '../constants/config.js';
 import { getGeminiApiKeyForUser, withGeminiApiKeyEnv } from '../utils/geminiApiKey.js';
 
@@ -861,8 +862,8 @@ router.post('/', validateExternalApiKey, async (req, res) => {
     return res.status(400).json({ error: 'message is required' });
   }
 
-  if (!['claude', 'cursor', 'codex', 'gemini', 'openrouter', 'local', 'nano'].includes(provider)) {
-    return res.status(400).json({ error: 'provider must be "claude", "cursor", "codex", "gemini", "openrouter", "local", or "nano"' });
+  if (!['claude', 'cursor', 'codex', 'gemini', 'openrouter', 'deepseek', 'local', 'nano'].includes(provider)) {
+    return res.status(400).json({ error: 'provider must be "claude", "cursor", "codex", "gemini", "openrouter", "deepseek", "local", or "nano"' });
   }
 
   // Validate GitHub branch/PR creation requirements
@@ -1014,6 +1015,16 @@ router.post('/', validateExternalApiKey, async (req, res) => {
         cwd: finalProjectPath,
         sessionId: null,
         model: model || OPENROUTER_MODELS.DEFAULT,
+        env: sessionEnv,
+      }, writer);
+    } else if (provider === 'deepseek') {
+      console.log('🤖 Starting DeepSeek session');
+
+      await queryDeepSeek(message.trim(), {
+        projectPath: finalProjectPath,
+        cwd: finalProjectPath,
+        sessionId: null,
+        model: model || DEEPSEEK_MODELS.DEFAULT,
         env: sessionEnv,
       }, writer);
     } else if (provider === 'local') {

@@ -355,6 +355,9 @@
       "openrouter": {
         "description": "Route to any model via OpenRouter API"
       },
+      "deepseek": {
+        "description": "DeepSeek V4 via the official API"
+      },
       "local": {
         "description": "Run open-source models on your own GPU",
         "gpuDetectNetworkError": "Could not reach the app server to detect GPUs. Check your connection and try again.",
@@ -476,6 +479,30 @@
         "default": "sandboxMode=workspace-write, approvalPolicy=untrusted. Trusted commands: cat, cd, grep, head, ls, pwd, tail, git status/log/diff/show, find (without -exec), etc.",
         "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never. All commands auto-execute within project directory.",
         "bypassPermissions": "sandboxMode=danger-full-access, approvalPolicy=never. Full system access, use only in trusted environments."
+      }
+    },
+    "deepseek": {
+      "permissionMode": "Permission mode",
+      "description": "Control how DeepSeek handles file edits and command execution",
+      "modes": {
+        "default": {
+          "title": "Default",
+          "description": "Read-only tools run automatically; writing files and running commands ask for your approval."
+        },
+        "acceptEdits": {
+          "title": "Accept edits",
+          "description": "Writing and editing files runs automatically; commands still ask for approval."
+        },
+        "bypassPermissions": {
+          "title": "Bypass permissions",
+          "description": "Every tool call runs automatically with no prompts. Use only in trusted projects."
+        }
+      },
+      "technicalDetails": "Technical details",
+      "technicalInfo": {
+        "default": "permissionMode=default. Read-only tools (Read/Glob/Grep/LS/WebFetch/WebSearch/TodoWrite) are auto-approved; Write, Edit and Bash prompt each time.",
+        "acceptEdits": "permissionMode=acceptEdits. Write and Edit are auto-approved; Bash still prompts.",
+        "bypassPermissions": "permissionMode=bypassPermissions. No approval requests — every tool runs immediately."
       }
     },
     "actions": {

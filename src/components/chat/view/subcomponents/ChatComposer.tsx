@@ -30,7 +30,7 @@ import type { GeminiThinkingModeId } from '../../../../../shared/geminiThinkingS
 import type { AttachedPrompt, PendingPermissionRequest, PermissionMode, Provider, TokenBudget } from '../../types/types';
 import type { ProviderAvailability } from '../../types/types';
 import type { SessionMode, SessionProvider } from '../../../../types/app';
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../../shared/modelConstants';
+import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS, DEEPSEEK_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../../shared/modelConstants';
 import { authenticatedFetch } from '../../../../utils/api';
 import { isAutoResearchScenario } from '../../utils/autoResearch';
 import type { HarnessModels } from '../../hooks/useHarnessModels';
@@ -67,6 +67,7 @@ const PROVIDERS: ProviderDef[] = [
   { id: 'gemini', name: 'Gemini CLI', accent: 'border-blue-500 dark:border-blue-400', ring: 'ring-blue-500/15', check: 'bg-blue-500 text-white' },
   { id: 'codex', name: 'Codex', accent: 'border-emerald-600 dark:border-emerald-400', ring: 'ring-emerald-600/15', check: 'bg-emerald-600 dark:bg-emerald-500 text-white' },
   { id: 'openrouter', name: 'OpenRouter', accent: 'border-blue-500 dark:border-blue-400', ring: 'ring-blue-500/15', check: 'bg-blue-500 text-white' },
+  { id: 'deepseek', name: 'DeepSeek', accent: 'border-indigo-600 dark:border-indigo-400', ring: 'ring-indigo-600/15', check: 'bg-indigo-600 text-white' },
   { id: 'local', name: 'Local GPU', accent: 'border-emerald-500 dark:border-emerald-400', ring: 'ring-emerald-500/15', check: 'bg-emerald-500 text-white' },
   // { id: 'nano', name: 'Nano Claude Code', accent: 'border-amber-600 dark:border-amber-400', ring: 'ring-amber-600/15', check: 'bg-amber-600 text-white' },
 ];
@@ -76,16 +77,18 @@ function getModelConfig(p: SessionProvider) {
   if (p === 'codex') return CODEX_MODELS;
   if (p === 'gemini') return GEMINI_MODELS;
   if (p === 'openrouter') return OPENROUTER_MODELS;
+  if (p === 'deepseek') return DEEPSEEK_MODELS;
   if (p === 'local') return LOCAL_MODELS;
   if (p === 'nano') return NANO_CLAUDE_CODE_MODELS;
   return CURSOR_MODELS;
 }
 
-function getModelValue(p: SessionProvider, c: string, cu: string, co: string, g: string, or: string, lo: string, na: string) {
+function getModelValue(p: SessionProvider, c: string, cu: string, co: string, g: string, or: string, de: string, lo: string, na: string) {
   if (p === 'claude') return c;
   if (p === 'codex') return co;
   if (p === 'gemini') return g;
   if (p === 'openrouter') return or;
+  if (p === 'deepseek') return de;
   if (p === 'local') return lo;
   if (p === 'nano') return na;
   return cu;
@@ -177,6 +180,8 @@ interface ChatComposerProps {
   setGeminiModel?: (model: string) => void;
   openrouterModel?: string;
   setOpenrouterModel?: (model: string) => void;
+  deepseekModel?: string;
+  setDeepseekModel?: (model: string) => void;
   localModel?: string;
   setLocalModel?: (model: string) => void;
   nanoModel?: string;
@@ -267,6 +272,8 @@ export default function ChatComposer({
   setGeminiModel,
   openrouterModel: openrouterModelProp,
   setOpenrouterModel,
+  deepseekModel: deepseekModelProp,
+  setDeepseekModel,
   localModel: localModelProp,
   setLocalModel,
   nanoModel: nanoModelProp,
@@ -323,7 +330,7 @@ export default function ChatComposer({
 
   // Provider/model handling for centered mode
   const sessionProvider = provider as SessionProvider;
-  const currentModel = getModelValue(sessionProvider, claudeModelProp || '', cursorModelProp || '', codexModel, geminiModel, openrouterModelProp || '', localModelProp || '', nanoModelProp || '');
+  const currentModel = getModelValue(sessionProvider, claudeModelProp || '', cursorModelProp || '', codexModel, geminiModel, openrouterModelProp || '', deepseekModelProp || '', localModelProp || '', nanoModelProp || '');
 
   const [ollamaModels, setOllamaModels] = useState<Array<{ value: string; label: string }>>([]);
   const [isLoadingOllamaModels, setIsLoadingOllamaModels] = useState(false);
@@ -419,6 +426,7 @@ export default function ChatComposer({
     else if (sessionProvider === 'codex') { setCodexModel?.(value); localStorage.setItem('codex-model', value); }
     else if (sessionProvider === 'gemini') { setGeminiModel?.(value); localStorage.setItem('gemini-model', value); }
     else if (sessionProvider === 'openrouter') { setOpenrouterModel?.(value); localStorage.setItem('openrouter-model', value); }
+    else if (sessionProvider === 'deepseek') { setDeepseekModel?.(value); localStorage.setItem('deepseek-model', value); }
     else if (sessionProvider === 'local') { setLocalModel?.(value); localStorage.setItem('local-model', value); }
     else if (sessionProvider === 'nano') { setNanoModel?.(value); localStorage.setItem('nano-claude-code-model', value); }
     else { setCursorModel?.(value); localStorage.setItem('cursor-model', value); }

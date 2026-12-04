@@ -1,0 +1,100 @@
+# 代理隧道（本机给服务器供网）
+
+服务器在国内直连不了 arXiv、Semantic Scholar、DuckDuckGo 这些站点，Auto Research
+和 WebFetch 就会一直报 `fetch failed`。这个小工具把**你本机的代理**通过 SSH 反向
+隧道借给服务器用。
+
+```
+本机 Clash ──→ 服务器 127.0.0.1:7890 ──→ socat ──→ 容器 172.17.0.1:7890
+     ↑                                                      ↓
+  出口到境外 ←──────────────── 请求反向回流 ────────────────┘
+```
+
+## 前置条件
+
+1. 本机有可用的 HTTP 代理（Clash / v2ray 等），默认监听 `127.0.0.1:7890`
+2. 能 SSH 登录服务器
+3. 服务器已装 `socat`（见下文一次性配置）
+
+## 使用
+
+1. 双击 `启动代理隧道.bat`
+2. 首次使用点 **配置免密登录**，按提示输入一次服务器密码（生成并上传 SSH 公钥）
+3. 填好服务器地址、SSH 用户、端口，点 **建立隧道**
+4. 状态变绿、显示运行时长即为连通
+
+关掉窗口隧道即断开。勾选「断线后自动重连」可以在网络抖动后自动恢复。
+
+## 服务器端一次性配置
+
+隧道只把端口开在服务器的 `127.0.0.1`，而容器访问不到宿主机的 loopback，所以要
+用 socat 把它桥接到 docker 网桥（`172.17.0.1`），只对容器开放：
+
+```bash
+# 安装
+yum install -y socat        # Debian/Ubuntu 用 apt install -y socat
+
+# 前台测试（确认隧道通了再用）
+socat TCP-LISTEN:7890,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:7890
+```
+
+验证：
+
+```bash
+# 隧道建立后，在服务器上测试
+curl -x http://127.0.0.1:7890 -I https://www.google.com
+```
+
+长期使用建议做成 systemd 服务（`/etc/systemd/system/drclaw-proxy-bridge.service`）：
+
+```ini
+[Unit]
+Description=Dr.Claw proxy bridge (127.0.0.1:7890 -> docker0:7890)
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/socat TCP-LISTEN:7890,bind=172.17.0.1,fork,reuseaddr TCP:127.0.0.1:7890
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+systemctl daemon-reload
+systemctl enable --now drclaw-proxy-bridge
+```
+
+## 容器启动参数
+
+重建容器时加上代理环境变量（只影响 WebFetch / WebSearch，模型调用仍直连）：
+
+```bash
+docker run -d --name dr-claw --restart unless-stopped -p 3002:3001 \
+  -e DEEPSEEK_API_KEY=sk-你的key \
+  -e HTTPS_PROXY=http://172.17.0.1:7890 \
+  -v drclaw-data:/data \
+  -v /srv/dr-claw/workspaces:/workspaces \
+  dr-claw:1.3.3
+```
+
+> 只有 1.3.3 及以后版本的镜像内置了代理支持。旧版本即使设了 `HTTPS_PROXY` 也
+> 不会生效，因为 Node 内置的 `fetch` 不读取该变量。
+
+## 常见问题
+
+**建立隧道后立刻断开**
+多半是没配免密登录，ssh 在 BatchMode 下直接失败。点「配置免密登录」走一遍。
+
+**服务器上 curl 通了，容器里还是 fetch failed**
+- 检查 socat 是否在跑：`ss -lntp | grep 7890`，应看到 `172.17.0.1:7890`
+- 检查容器环境变量：`docker exec dr-claw env | grep -i proxy`
+- 容器需要重启才会读到新的环境变量
+
+**速度慢**
+请求要绕一圈：服务器 → 你家宽上行 → 境外。上行带宽小的时候抓大文件会比较慢。
+
+**本机关机了会怎样**
+隧道断开，服务器恢复成"无法访问境外"，模型聊天不受影响（模型调用不走代理）。
+这也是这个方案的局限：它依赖你的电脑一直开着。

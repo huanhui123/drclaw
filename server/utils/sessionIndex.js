@@ -11,6 +11,8 @@ function defaultSessionName(provider) {
       return 'Gemini Session';
     case 'openrouter':
       return 'OpenRouter Session';
+    case 'deepseek':
+      return 'DeepSeek Session';
     case 'local':
       return 'Local GPU Session';
     case 'nano':

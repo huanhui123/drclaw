@@ -61,6 +61,7 @@ function resolveSessionProviderForLoad(session: ProjectSession | null, project: 
   if (project.nanoSessions?.some((s) => s.id === id)) return 'nano';
   if (project.localSessions?.some((s) => s.id === id)) return 'local';
   if (project.openrouterSessions?.some((s) => s.id === id)) return 'openrouter';
+  if (project.deepseekSessions?.some((s) => s.id === id)) return 'deepseek';
   if (project.geminiSessions?.some((s) => s.id === id)) return 'gemini';
   if (project.codexSessions?.some((s) => s.id === id)) return 'codex';
   if (project.cursorSessions?.some((s) => s.id === id)) return 'cursor';

@@ -65,7 +65,7 @@ function getPreferredProvider(selectedSession) {
   }
 
   const storedProvider = localStorage.getItem('selected-provider');
-  if (storedProvider === 'cursor' || storedProvider === 'codex' || storedProvider === 'claude' || storedProvider === 'gemini' || storedProvider === 'openrouter' || storedProvider === 'local' || storedProvider === 'nano') {
+  if (storedProvider === 'cursor' || storedProvider === 'codex' || storedProvider === 'claude' || storedProvider === 'gemini' || storedProvider === 'openrouter' || storedProvider === 'deepseek' || storedProvider === 'local' || storedProvider === 'nano') {
     return storedProvider;
   }
 

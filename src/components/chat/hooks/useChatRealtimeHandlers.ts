@@ -138,6 +138,36 @@ const appendStreamingChunk = (
   });
 };
 
+// DeepSeek streams chain-of-thought through a separate `thinking` payload.
+// Append it to the pending streaming message's `reasoning` field so the normal
+// showThinking toggle decides whether it is rendered.
+const appendReasoningChunk = (
+  setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>,
+  chunk: string,
+) => {
+  if (!chunk) {
+    return;
+  }
+
+  setChatMessages((previous) => {
+    const updated = [...previous];
+    const lastIndex = updated.length - 1;
+    const last = updated[lastIndex];
+    if (last && last.type === 'assistant' && !last.isToolUse && last.isStreaming) {
+      updated[lastIndex] = { ...last, reasoning: `${last.reasoning || ''}${chunk}` };
+    } else {
+      updated.push({
+        type: 'assistant',
+        content: '',
+        reasoning: chunk,
+        timestamp: new Date(),
+        isStreaming: true,
+      });
+    }
+    return updated;
+  });
+};
+
 // NOTE: unescapeWithMathProtection, formatUsageLimitText, and splitLegacyGeminiThoughtContent
 // are safe no-ops for non-Gemini text, so no provider guard is needed here.
 const finalizeStreamingMessage = (setChatMessages: Dispatch<SetStateAction<ChatMessage[]>>) => {
@@ -200,6 +230,8 @@ export function useChatRealtimeHandlers({
   onNavigateToSession,
 }: UseChatRealtimeHandlersArgs) {
   const lastProcessedMessageRef = useRef<LatestChatMessage | null>(null);
+  const thinkingBufferRef = useRef('');
+  const thinkingTimerRef = useRef<number | null>(null);
 
   // Helper: Handle structured assistant content
   const handleStructuredAssistantMessage = (structuredData: any, rawData: any) => {
@@ -430,6 +462,7 @@ export function useChatRealtimeHandlers({
       'codex-complete',
       'gemini-complete',
       'openrouter-complete',
+      'deepseek-complete',
       'localgpu-complete',
       'cursor-result',
       'session-aborted',
@@ -438,6 +471,7 @@ export function useChatRealtimeHandlers({
       'codex-error',
       'gemini-error',
       'openrouter-error',
+      'deepseek-error',
       'localgpu-error',
       'session-busy',
     ]);
@@ -525,7 +559,18 @@ export function useChatRealtimeHandlers({
       setStatusTextOverride(null);
     };
 
+    const flushThinkingBuffer = () => {
+      if (thinkingTimerRef.current) {
+        clearTimeout(thinkingTimerRef.current);
+        thinkingTimerRef.current = null;
+      }
+      const chunk = thinkingBufferRef.current;
+      thinkingBufferRef.current = '';
+      appendReasoningChunk(setChatMessages, chunk);
+    };
+
     const flushAndFinalizePendingStream = () => {
+      flushThinkingBuffer();
       if (streamTimerRef.current) {
         clearTimeout(streamTimerRef.current);
         streamTimerRef.current = null;
@@ -722,12 +767,28 @@ export function useChatRealtimeHandlers({
       }
 
       case 'localgpu-response':
+      case 'deepseek-response':
       case 'openrouter-response': {
         const orData = latestMessage.data;
         if (orData && typeof orData === 'object') {
           if (Number.isFinite(orData.startTime)) {
             persistStartTime(orData.startTime, latestMessage.sessionId, currentSessionId, selectedSession?.id);
             syncClaudeStatusStartTime(orData.startTime);
+          }
+
+          if (orData.type === 'thinking' && orData.message?.content) {
+            setIsLoading(true);
+            setStatusTextOverride(null);
+            thinkingBufferRef.current += orData.message.content;
+            if (!thinkingTimerRef.current) {
+              thinkingTimerRef.current = window.setTimeout(() => {
+                const chunk = thinkingBufferRef.current;
+                thinkingBufferRef.current = '';
+                thinkingTimerRef.current = null;
+                appendReasoningChunk(setChatMessages, chunk);
+              }, 40);
+            }
+            return;
           }
 
           if (orData.type === 'assistant_message' && orData.message?.content) {
@@ -823,6 +884,7 @@ export function useChatRealtimeHandlers({
       case 'claude-complete':
       case 'gemini-complete':
       case 'openrouter-complete':
+      case 'deepseek-complete':
       case 'localgpu-complete': {
         const pendingSessionId = sessionStorage.getItem('pendingSessionId');
         const completedSessionId = latestMessage.sessionId || currentSessionId || pendingSessionId;
@@ -844,6 +906,7 @@ export function useChatRealtimeHandlers({
       case 'claude-error':
       case 'gemini-error':
       case 'openrouter-error':
+      case 'deepseek-error':
       case 'localgpu-error': {
         if (isLegacyTaskMasterInstallError(latestMessage.error)) {
           break;

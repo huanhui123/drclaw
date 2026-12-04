@@ -99,6 +99,7 @@ export function extractEntryText(provider, entry) {
       return text ? { sessionId: null, text } : null;
     }
     case 'openrouter':
+    case 'deepseek':
     case 'local':
     case 'nano': {
       if (entry.role !== 'user' && entry.role !== 'assistant') return null;

@@ -22,6 +22,10 @@ const agentConfig = {
     name: 'OpenRouter',
     color: 'purple',
   },
+  deepseek: {
+    name: 'DeepSeek',
+    color: 'blue',
+  },
   local: {
     name: 'Local GPU',
     color: 'green',

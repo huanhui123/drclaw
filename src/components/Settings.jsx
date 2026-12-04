@@ -35,7 +35,8 @@ function readSavedPermissions() {
   const cursor = readStoredSettings('cursor-tools-settings') || {};
   const codex = readStoredSettings('codex-settings') || {};
   const gemini = readStoredSettings('gemini-settings') || {};
-  return { allowedTools: claude.allowedTools || [], disallowedTools: claude.disallowedTools || [], skipPermissions: claude.skipPermissions || false, cursorAllowedCommands: cursor.allowedCommands || [], cursorDisallowedCommands: cursor.disallowedCommands || [], cursorSkipPermissions: cursor.skipPermissions || false, codexPermissionMode: codex.permissionMode || 'default', geminiPermissionMode: gemini.permissionMode || 'default', geminiAllowedTools: gemini.allowedTools || [], geminiDisallowedTools: gemini.disallowedTools || [] };
+  const deepseek = readStoredSettings('deepseek-settings') || {};
+  return { allowedTools: claude.allowedTools || [], disallowedTools: claude.disallowedTools || [], skipPermissions: claude.skipPermissions || false, cursorAllowedCommands: cursor.allowedCommands || [], cursorDisallowedCommands: cursor.disallowedCommands || [], cursorSkipPermissions: cursor.skipPermissions || false, codexPermissionMode: codex.permissionMode || 'default', geminiPermissionMode: gemini.permissionMode || 'default', geminiAllowedTools: gemini.allowedTools || [], geminiDisallowedTools: gemini.disallowedTools || [], deepseekPermissionMode: deepseek.permissionMode || 'default', deepseekAllowedTools: deepseek.allowedTools || [], deepseekDisallowedTools: deepseek.disallowedTools || [] };
 }
 
 function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents' }) {
@@ -61,6 +62,10 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
   const [geminiDisallowedTools, setGeminiDisallowedTools] = useState([]);
   const [newGeminiAllowedTool, setNewGeminiAllowedTool] = useState('');
   const [newGeminiDisallowedTool, setNewGeminiDisallowedTool] = useState('');
+  const [deepseekAllowedTools, setDeepseekAllowedTools] = useState([]);
+  const [deepseekDisallowedTools, setDeepseekDisallowedTools] = useState([]);
+  const [newDeepseekAllowedTool, setNewDeepseekAllowedTool] = useState('');
+  const [newDeepseekDisallowedTool, setNewDeepseekDisallowedTool] = useState('');
   const [skipPermissions, setSkipPermissions] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveStatus, setSaveStatus] = useState(null);
@@ -139,6 +144,7 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
 
   // Gemini-specific states
   const [geminiPermissionMode, setGeminiPermissionMode] = useState('default');
+  const [deepseekPermissionMode, setDeepseekPermissionMode] = useState('default');
   const [codexMcpFormData, setCodexMcpFormData] = useState({
     name: '',
     type: 'stdio',
@@ -217,6 +223,15 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
     email: null,
     cliAvailable: true,
     cliCommand: null,
+    installHint: null,
+    loading: true,
+    error: null
+  });
+  const [deepseekAuthStatus, setDeepseekAuthStatus] = useState({
+    authenticated: false,
+    email: null,
+    cliAvailable: true,
+    cliCommand: 'deepseek',
     installHint: null,
     loading: true,
     error: null
@@ -451,6 +466,7 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
       checkCodexAuthStatus();
       checkGeminiAuthStatus();
       checkOpenRouterAuthStatus();
+      checkDeepSeekAuthStatus();
       checkLocalAuthStatus();
       setActiveTab(VALID_SETTINGS_TABS.has(initialTab) ? initialTab : 'agents');
     }
@@ -543,6 +559,20 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
         setGeminiPermissionMode('default');
         setGeminiAllowedTools([]);
         setGeminiDisallowedTools([]);
+      }
+
+      // Load DeepSeek settings from localStorage
+      const savedDeepseekSettings = localStorage.getItem('deepseek-settings');
+
+      if (savedDeepseekSettings) {
+        const deepseekSettings = JSON.parse(savedDeepseekSettings);
+        setDeepseekPermissionMode(deepseekSettings.permissionMode || 'default');
+        setDeepseekAllowedTools(deepseekSettings.allowedTools || []);
+        setDeepseekDisallowedTools(deepseekSettings.disallowedTools || []);
+      } else {
+        setDeepseekPermissionMode('default');
+        setDeepseekAllowedTools([]);
+        setDeepseekDisallowedTools([]);
       }
 
       setSettingsLoaded(true);
@@ -752,6 +782,41 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
     }
   };
 
+  const checkDeepSeekAuthStatus = async () => {
+    try {
+      const response = await authenticatedFetch('/api/cli/deepseek/status');
+
+      if (response.ok) {
+        const data = await response.json();
+        setDeepseekAuthStatus({
+          authenticated: data.authenticated,
+          email: data.email,
+          cliAvailable: data.cliAvailable !== false,
+          cliCommand: data.cliCommand || 'deepseek',
+          installHint: data.installHint || null,
+          loading: false,
+          error: data.error || null
+        });
+        writeCliAvailability('deepseek', {
+          cliAvailable: data.cliAvailable !== false,
+          cliCommand: data.cliCommand || 'deepseek',
+          installHint: data.installHint || null,
+        });
+      } else {
+        setDeepseekAuthStatus(buildDefaultAuthState({
+          cliCommand: 'deepseek',
+          error: 'Failed to check authentication status'
+        }));
+      }
+    } catch (error) {
+      console.error('Error checking DeepSeek auth status:', error);
+      setDeepseekAuthStatus(buildDefaultAuthState({
+        cliCommand: 'deepseek',
+        error: error.message
+      }));
+    }
+  };
+
   const refreshProviderStatus = async (provider) => {
     if (provider === 'claude') {
       await checkClaudeAuthStatus();
@@ -770,6 +835,16 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
 
     if (provider === 'gemini') {
       await checkGeminiAuthStatus();
+      return;
+    }
+
+    if (provider === 'openrouter') {
+      await checkOpenRouterAuthStatus();
+      return;
+    }
+
+    if (provider === 'deepseek') {
+      await checkDeepSeekAuthStatus();
     }
   };
 
@@ -896,11 +971,21 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
         lastUpdated: new Date().toISOString()
       };
 
+      // Save DeepSeek settings
+      const deepseekSettings = {
+        permissionMode: deepseekPermissionMode,
+        allowedTools: deepseekAllowedTools,
+        disallowedTools: deepseekDisallowedTools,
+        lastUpdated: new Date().toISOString()
+      };
+
       // Save to localStorage
       localStorage.setItem('claude-settings', JSON.stringify(claudeSettings));
       localStorage.setItem('cursor-tools-settings', JSON.stringify(cursorSettings));
       localStorage.setItem('codex-settings', JSON.stringify(codexSettings));
       localStorage.setItem('gemini-settings', JSON.stringify(geminiSettings));
+      localStorage.setItem('deepseek-settings', JSON.stringify(deepseekSettings));
+      window.dispatchEvent(new Event('permission-settings-changed'));
 
       savedSnapshot.current = editableSnapshot;
       setSaveStatus('success');
@@ -1057,17 +1142,18 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
   };
 
   const savedPermissions = readSavedPermissions();
-  const permissions = { allowedTools, disallowedTools, skipPermissions, cursorAllowedCommands, cursorDisallowedCommands, cursorSkipPermissions, codexPermissionMode, geminiPermissionMode, geminiAllowedTools, geminiDisallowedTools };
-  const pendingToolInput = Boolean(newAllowedTool || newDisallowedTool || newCursorCommand || newCursorDisallowedCommand || newGeminiAllowedTool || newGeminiDisallowedTool);
+  const permissions = { allowedTools, disallowedTools, skipPermissions, cursorAllowedCommands, cursorDisallowedCommands, cursorSkipPermissions, codexPermissionMode, geminiPermissionMode, geminiAllowedTools, geminiDisallowedTools, deepseekPermissionMode, deepseekAllowedTools, deepseekDisallowedTools };
+  const pendingToolInput = Boolean(newAllowedTool || newDisallowedTool || newCursorCommand || newCursorDisallowedCommand || newGeminiAllowedTool || newGeminiDisallowedTool || newDeepseekAllowedTool || newDeepseekDisallowedTool);
   useSettingsDraft(isOpen && settingsLoaded && activeTab === 'agents' && selectedCategory === 'permissions' && (pendingToolInput || JSON.stringify(permissions) !== JSON.stringify(savedPermissions)), { discard: () => {
     setAllowedTools(savedPermissions.allowedTools); setDisallowedTools(savedPermissions.disallowedTools); setSkipPermissions(savedPermissions.skipPermissions);
     setCursorAllowedCommands(savedPermissions.cursorAllowedCommands); setCursorDisallowedCommands(savedPermissions.cursorDisallowedCommands); setCursorSkipPermissions(savedPermissions.cursorSkipPermissions);
     setCodexPermissionMode(savedPermissions.codexPermissionMode); setGeminiPermissionMode(savedPermissions.geminiPermissionMode); setGeminiAllowedTools(savedPermissions.geminiAllowedTools); setGeminiDisallowedTools(savedPermissions.geminiDisallowedTools);
-    setNewAllowedTool(''); setNewDisallowedTool(''); setNewCursorCommand(''); setNewCursorDisallowedCommand(''); setNewGeminiAllowedTool(''); setNewGeminiDisallowedTool('');
+    setDeepseekPermissionMode(savedPermissions.deepseekPermissionMode); setDeepseekAllowedTools(savedPermissions.deepseekAllowedTools); setDeepseekDisallowedTools(savedPermissions.deepseekDisallowedTools);
+    setNewAllowedTool(''); setNewDisallowedTool(''); setNewCursorCommand(''); setNewCursorDisallowedCommand(''); setNewGeminiAllowedTool(''); setNewGeminiDisallowedTool(''); setNewDeepseekAllowedTool(''); setNewDeepseekDisallowedTool('');
   } });
   const savedClaude = readStoredSettings('claude-settings');
   const savedSortOrder = savedClaude ? savedClaude.projectSortOrder || 'date' : 'name';
-  const editableSnapshot = JSON.stringify({ language: i18n.resolvedLanguage, permissions, projectSortOrder, newAllowedTool, newDisallowedTool, newCursorCommand, newCursorDisallowedCommand, newGeminiAllowedTool, newGeminiDisallowedTool, isDarkMode, telemetryEnabled, codeEditorTheme, codeEditorWordWrap, codeEditorShowMinimap, codeEditorLineNumbers, codeEditorFontSize });
+  const editableSnapshot = JSON.stringify({ language: i18n.resolvedLanguage, permissions, projectSortOrder, newAllowedTool, newDisallowedTool, newCursorCommand, newCursorDisallowedCommand, newGeminiAllowedTool, newGeminiDisallowedTool, newDeepseekAllowedTool, newDeepseekDisallowedTool, isDarkMode, telemetryEnabled, codeEditorTheme, codeEditorWordWrap, codeEditorShowMinimap, codeEditorLineNumbers, codeEditorFontSize });
   useEffect(() => { if (saveStatus === 'success' && savedSnapshot.current !== editableSnapshot) setSaveStatus(null); }, [editableSnapshot, saveStatus]);
   useEffect(() => { setSaveStatus(null); }, [activeTab, selectedAgent, selectedCategory]);
   useSettingsDraft(isOpen && activeTab === 'appearance' && settingsLoaded && projectSortOrder !== savedSortOrder, { discard: () => setProjectSortOrder(savedSortOrder) });
@@ -1210,6 +1296,13 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
                       isMobile={true}
                     />
                     <AgentListItem
+                      agentId="deepseek"
+                      authStatus={deepseekAuthStatus}
+                      isSelected={selectedAgent === 'deepseek'}
+                      onClick={() => { if (selectedAgent !== 'deepseek') requestNavigation(() => setSelectedAgent('deepseek')); }}
+                      isMobile={true}
+                    />
+                    <AgentListItem
                       agentId="local"
                       authStatus={localAuthStatus}
                       isSelected={selectedAgent === 'local'}
@@ -1245,6 +1338,12 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
                       authStatus={openrouterAuthStatus}
                       isSelected={selectedAgent === 'openrouter'}
                       onClick={() => { if (selectedAgent !== 'openrouter') requestNavigation(() => setSelectedAgent('openrouter')); }}
+                    />
+                    <AgentListItem
+                      agentId="deepseek"
+                      authStatus={deepseekAuthStatus}
+                      isSelected={selectedAgent === 'deepseek'}
+                      onClick={() => { if (selectedAgent !== 'deepseek') requestNavigation(() => setSelectedAgent('deepseek')); }}
                     />
                     <AgentListItem
                       agentId="local"
@@ -1316,15 +1415,17 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
                           selectedAgent === 'cursor' ? cursorAuthStatus :
                           selectedAgent === 'gemini' ? geminiAuthStatus :
                           selectedAgent === 'openrouter' ? openrouterAuthStatus :
+                          selectedAgent === 'deepseek' ? deepseekAuthStatus :
                           selectedAgent === 'local' ? localAuthStatus :
                           codexAuthStatus
                         }
-                        onRefreshStatus={{ claude: checkClaudeAuthStatus, cursor: checkCursorAuthStatus, codex: checkCodexAuthStatus, gemini: checkGeminiAuthStatus, openrouter: checkOpenRouterAuthStatus, local: checkLocalAuthStatus }[selectedAgent]}
+                        onRefreshStatus={{ claude: checkClaudeAuthStatus, cursor: checkCursorAuthStatus, codex: checkCodexAuthStatus, gemini: checkGeminiAuthStatus, openrouter: checkOpenRouterAuthStatus, deepseek: checkDeepSeekAuthStatus, local: checkLocalAuthStatus }[selectedAgent]}
                         onLogin={
                           selectedAgent === 'claude' ? handleClaudeLogin :
                           selectedAgent === 'cursor' ? handleCursorLogin :
                           selectedAgent === 'gemini' ? handleGeminiLogin :
                           selectedAgent === 'openrouter' ? (() => {}) :
+                          selectedAgent === 'deepseek' ? (() => {}) :
                           selectedAgent === 'local' ? checkLocalAuthStatus :
                           handleCodexLogin
                         }
@@ -1385,6 +1486,22 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
                         setNewAllowedTool={setNewGeminiAllowedTool}
                         newDisallowedTool={newGeminiDisallowedTool}
                         setNewDisallowedTool={setNewGeminiDisallowedTool}
+                      />
+                    )}
+
+                    {selectedCategory === 'permissions' && selectedAgent === 'deepseek' && (
+                      <PermissionsContent
+                        agent="deepseek"
+                        permissionMode={deepseekPermissionMode}
+                        setPermissionMode={setDeepseekPermissionMode}
+                        allowedTools={deepseekAllowedTools}
+                        setAllowedTools={setDeepseekAllowedTools}
+                        disallowedTools={deepseekDisallowedTools}
+                        setDisallowedTools={setDeepseekDisallowedTools}
+                        newAllowedTool={newDeepseekAllowedTool}
+                        setNewAllowedTool={setNewDeepseekAllowedTool}
+                        newDisallowedTool={newDeepseekDisallowedTool}
+                        setNewDisallowedTool={setNewDeepseekDisallowedTool}
                       />
                     )}
 

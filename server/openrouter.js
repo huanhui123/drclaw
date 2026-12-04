@@ -25,6 +25,7 @@ import { buildMemoryBlock } from './utils/memoryPrompt.js';
 import { COMPUTE_GUARD_BLOCK } from './utils/computeGuardPrompt.js';
 import { expandSkillCommand } from './utils/skillExpander.js';
 import { safePath } from './utils/safePath.js';
+import { proxyFetch, describeFetchError } from './utils/proxyFetch.js';
 
 const execAsync = promisify(exec);
 
@@ -323,17 +324,21 @@ async function executeTool(name, args, workingDir) {
       }
 
       case 'WebFetch': {
-        const resp = await fetch(args.url, {
-          headers: { 'User-Agent': 'Dr. Claw Research Agent' },
-          signal: AbortSignal.timeout(30_000),
-        });
-        return trunc(await resp.text());
+        try {
+          const resp = await proxyFetch(args.url, {
+            headers: { 'User-Agent': 'Dr. Claw Research Agent' },
+            signal: AbortSignal.timeout(30_000),
+          });
+          return trunc(await resp.text());
+        } catch (error) {
+          return describeFetchError(args.url, error);
+        }
       }
 
       case 'WebSearch': {
         const encoded = encodeURIComponent(args.query);
         try {
-          const resp = await fetch(
+          const resp = await proxyFetch(
             `https://html.duckduckgo.com/html/?q=${encoded}`,
             { headers: { 'User-Agent': 'Dr. Claw Research Agent' }, signal: AbortSignal.timeout(15_000) },
           );
@@ -354,7 +359,7 @@ async function executeTool(name, args, workingDir) {
             ? results.map((r, i) => `${i + 1}. ${r.title}\n   ${r.url}\n   ${r.snippet || ''}`).join('\n\n')
             : '(no results found)';
         } catch (err) {
-          return `Search error: ${err.message}`;
+          return describeFetchError('DuckDuckGo search', err);
         }
       }
 

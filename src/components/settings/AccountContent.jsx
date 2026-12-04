@@ -14,6 +14,7 @@ const providers = {
   codex: { name: 'Codex', command: 'codex', keyProvider: 'OpenAI', keyUrl: 'https://platform.openai.com/api-keys', endpoint: 'verify-api-key' },
   gemini: { name: 'Gemini', command: 'gemini', keyProvider: 'Google', keyUrl: 'https://aistudio.google.com/apikey', endpoint: 'verify-api-key' },
   openrouter: { name: 'OpenRouter', keyProvider: 'OpenRouter', keyUrl: 'https://openrouter.ai/keys', endpoint: 'verify-api-key' },
+  deepseek: { name: 'DeepSeek', keyProvider: 'DeepSeek', keyUrl: 'https://platform.deepseek.com/api_keys', endpoint: 'verify-api-key' },
   local: { name: 'Local GPU' },
 };
 

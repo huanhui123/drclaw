@@ -78,6 +78,7 @@ interface UseChatComposerStateArgs {
   codexReasoningEfforts?: readonly string[] | null;
   geminiModel: string;
   openrouterModel: string;
+  deepseekModel: string;
   localModel: string;
   nanoModel: string;
   isLoading: boolean;
@@ -262,6 +263,7 @@ export function useChatComposerState({
   codexReasoningEfforts = null,
   geminiModel,
   openrouterModel,
+  deepseekModel,
   localModel,
   nanoModel,
   isLoading,
@@ -592,11 +594,13 @@ export function useChatComposerState({
                   ? geminiModel
                   : provider === 'openrouter'
                     ? openrouterModel
-                    : provider === 'local'
-                      ? localModel
-                        : provider === 'nano'
-                          ? nanoModel
-                          : claudeModel,
+                    : provider === 'deepseek'
+                      ? deepseekModel
+                      : provider === 'local'
+                        ? localModel
+                          : provider === 'nano'
+                            ? nanoModel
+                            : claudeModel,
           tokenUsage: tokenBudget,
         };
 
@@ -745,6 +749,7 @@ export function useChatComposerState({
       getChatMessagesForBtw,
       geminiModel,
       openrouterModel,
+      deepseekModel,
       localModel,
       nanoModel,
       handleBuiltInCommand,
@@ -1469,6 +1474,26 @@ export function useChatComposerState({
               stageTagSource: 'task_context',
             },
           });
+        } else if (provider === 'deepseek') {
+          console.log('[DEBUG] Sending deepseek-command');
+          sendMessage({
+            type: 'deepseek-command',
+            command: messageContent,
+            sessionId: effectiveSessionId,
+            options: {
+              cwd: resolvedProjectPath,
+              projectPath: resolvedProjectPath,
+              sessionId: effectiveSessionId,
+              resume: Boolean(effectiveSessionId),
+              model: deepseekModel,
+              permissionMode: effectivePermissionMode,
+              toolsSettings,
+              telemetryEnabled,
+              sessionMode: isNewSession ? (draft?.settings?.newSessionMode ?? newSessionMode) : selectedSession?.mode,
+              stageTagKeys: currentStageTagKeys,
+              stageTagSource: 'task_context',
+            },
+          });
         } else if (provider === 'local') {
           console.log('[DEBUG] Sending local-command');
           sendMessage({
@@ -1573,6 +1598,7 @@ export function useChatComposerState({
       geminiThinkingMode,
       geminiModel,
       openrouterModel,
+      deepseekModel,
       localModel,
       nanoModel,
       isLoading,
@@ -1618,7 +1644,7 @@ export function useChatComposerState({
     const draft: SubmissionDraft = {
       input: inputValueRef.current, files: [...attachedFilesRef.current], prompt: attachedPromptRef.current,
       stageKeys: [...pendingStageTagKeysRef.current], editingId: pendingEditedMessageIdRef.current,
-      settings: { claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, localModel, nanoModel, thinkingMode, codexReasoningEffort, geminiThinkingMode, permissionMode, newSessionMode },
+      settings: { claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, deepseekModel, localModel, nanoModel, thinkingMode, codexReasoningEffort, geminiThinkingMode, permissionMode, newSessionMode },
     };
     if (!draft.input.trim() && !draft.files.length && !draft.prompt) return;
     if (isLoading && isSideQuestionCommand(draft.input)) {
@@ -1634,7 +1660,7 @@ export function useChatComposerState({
     }
     messageQueue.start();
     try { await submitDraft(event); } catch (error) { console.warn('Message submission retained:', error); }
-  }, [isLoading, messageQueue.items.length, messageQueue.enqueue, messageQueue.start, submitDraft, selectedProject, clearQueuedDraft, messageQueue.restoring, claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, localModel, nanoModel, thinkingMode, codexReasoningEffort, geminiThinkingMode, permissionMode, newSessionMode]);
+  }, [isLoading, messageQueue.items.length, messageQueue.enqueue, messageQueue.start, submitDraft, selectedProject, clearQueuedDraft, messageQueue.restoring, claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, deepseekModel, localModel, nanoModel, thinkingMode, codexReasoningEffort, geminiThinkingMode, permissionMode, newSessionMode]);
 
   useEffect(() => {
     handleSubmitRef.current = handleSubmit;

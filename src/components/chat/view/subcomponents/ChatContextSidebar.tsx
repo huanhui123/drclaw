@@ -339,6 +339,7 @@ export default function ChatContextSidebar({
     if (effectiveProvider === 'cursor') return t('messageTypes.cursor');
     if (effectiveProvider === 'gemini') return t('messageTypes.gemini');
     if (effectiveProvider === 'openrouter') return 'OpenRouter';
+    if (effectiveProvider === 'deepseek') return 'DeepSeek';
     if (effectiveProvider === 'local') return 'Local';
     if (effectiveProvider === 'nano') return 'Nano';
     return t('messageTypes.claude');

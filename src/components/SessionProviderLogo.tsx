@@ -6,6 +6,7 @@ import GeminiLogo from './GeminiLogo';
 import LocalGpuLogo from './LocalGpuLogo';
 import NanoClaudeLogo from './NanoClaudeLogo';
 import OpenRouterLogo from './OpenRouterLogo';
+import DeepSeekLogo from './DeepSeekLogo';
 
 type SessionProviderLogoProps = {
   provider?: SessionProvider | string | null;
@@ -30,6 +31,10 @@ export default function SessionProviderLogo({
 
   if (provider === 'openrouter') {
     return <OpenRouterLogo className={className} />;
+  }
+
+  if (provider === 'deepseek') {
+    return <DeepSeekLogo className={className} />;
   }
 
   if (provider === 'local') {

@@ -344,6 +344,7 @@
       "google": "by Google",
       "cursorEditor": "AI Code Editor",
       "openrouter": "Any Model via API",
+      "deepseek": "DeepSeek V4 via the official API",
       "local": "Run on Your GPU",
       "nano": "Python harness (stream-json)"
     },
@@ -353,6 +354,7 @@
       "gemini": "Ready to use Gemini with {{model}}. Start typing your message below.",
       "codex": "Ready to use Codex with {{model}}. Start typing your message below.",
       "openrouter": "Ready to use OpenRouter with {{model}}. Start typing your message below.",
+      "deepseek": "Ready to use DeepSeek with {{model}}. Start typing your message below.",
       "local": "Ready to use Local GPU with {{model}}. Start typing your message below.",
       "nano": "Ready to use Nano Claude Code with {{model}}. Start typing your message below.",
       "default": "Select a provider above to begin"

@@ -44,6 +44,21 @@ const commonGeminiTools = [
   'complete_task'
 ];
 
+// Common tool patterns for DeepSeek (its agent loop exposes the same
+// file/shell tools as the Claude-compatible set, minus MultiEdit/Task).
+const commonDeepSeekTools = [
+  'Read',
+  'Write',
+  'Edit',
+  'Bash',
+  'Glob',
+  'Grep',
+  'LS',
+  'WebFetch',
+  'WebSearch',
+  'TodoWrite'
+];
+
 // Common shell commands for Cursor
 const commonCursorCommands = [
   'Shell(ls)',
@@ -145,7 +160,7 @@ const examples = {
 
 export default function PermissionsContent({ agent, ...props }) {
   const { t } = useTranslation('settings');
-  if (!['claude', 'cursor', 'codex', 'gemini'].includes(agent)) return null;
+  if (!['claude', 'cursor', 'codex', 'gemini', 'deepseek'].includes(agent)) return null;
   const commands = agent === 'cursor';
   const allowed = commands ? 'allowedCommands' : 'allowedTools';
   const blocked = commands ? 'disallowedCommands' : 'disallowedTools';
@@ -156,7 +171,7 @@ export default function PermissionsContent({ agent, ...props }) {
   return <div data-permissions={agent} className="min-w-0 space-y-6">
     {agent === 'claude' || commands ? <SkipPermissions agent={agent} checked={props.skipPermissions} onChange={props.setSkipPermissions} /> : <PermissionModes agent={agent} value={props.permissionMode} onChange={props.setPermissionMode} />}
     {agent !== 'codex' && <>
-      <PermissionList section={commands ? 'allowedCommands' : 'allowedTools'} items={props[allowed]} setItems={setter(allowed)} draft={props[allowedDraft]} setDraft={setter(allowedDraft)} suggestions={commands ? commonCursorCommands : agent === 'gemini' ? commonGeminiTools : commonClaudeTools} />
+      <PermissionList section={commands ? 'allowedCommands' : 'allowedTools'} items={props[allowed]} setItems={setter(allowed)} draft={props[allowedDraft]} setDraft={setter(allowedDraft)} suggestions={commands ? commonCursorCommands : agent === 'gemini' ? commonGeminiTools : agent === 'deepseek' ? commonDeepSeekTools : commonClaudeTools} />
       <PermissionList section={commands ? 'blockedCommands' : 'blockedTools'} items={props[blocked]} setItems={setter(blocked)} draft={props[blockedDraft]} setDraft={setter(blockedDraft)} />
     </>}
     {help && <section className="space-y-2 border-t border-border pt-4">

@@ -1034,6 +1034,74 @@ router.post('/openrouter/verify-api-key', async (req, res) => {
   }
 });
 
+router.get('/deepseek/status', async (req, res) => {
+  try {
+    const apiKey = process.env.DEEPSEEK_API_KEY;
+    if (apiKey) {
+      return res.json(buildStatusPayload({
+        authenticated: true,
+        email: 'API Key Connected',
+        cliAvailable: true,
+        cliCommand: 'deepseek',
+      }, 'deepseek'));
+    }
+
+    return res.json(buildStatusPayload({
+      authenticated: false,
+      email: null,
+      error: 'DEEPSEEK_API_KEY not set',
+      cliAvailable: true,
+      cliCommand: 'deepseek',
+      installHint: 'Set DEEPSEEK_API_KEY in your .env file or environment. Get a key at https://platform.deepseek.com/api_keys',
+    }, 'deepseek'));
+  } catch (error) {
+    console.error('Error checking DeepSeek auth status:', error);
+    res.status(500).json({
+      authenticated: false,
+      email: null,
+      error: error.message,
+    });
+  }
+});
+
+router.post('/deepseek/verify-api-key', async (req, res) => {
+  try {
+    const { apiKey } = req.body;
+    if (!apiKey) return res.status(400).json({ error: 'API key is required' });
+
+    const baseUrl = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/+$/, '');
+    const response = await fetch(`${baseUrl}/models`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+    });
+
+    if (!response.ok) {
+      return res.status(401).json({ error: 'Invalid API key' });
+    }
+
+    const envPath = path.join(process.cwd(), '.env');
+    let envContent = '';
+    try { envContent = await fs.readFile(envPath, 'utf8'); } catch {}
+
+    const lines = envContent.split('\n');
+    let found = false;
+    const newLines = lines.map((line) => {
+      if (line.trim().startsWith('DEEPSEEK_API_KEY=')) {
+        found = true;
+        return `DEEPSEEK_API_KEY=${apiKey}`;
+      }
+      return line;
+    }).filter((l) => l.trim() !== '' || found);
+
+    if (!found) newLines.push(`DEEPSEEK_API_KEY=${apiKey}`);
+    await fs.writeFile(envPath, newLines.join('\n') + '\n');
+    process.env.DEEPSEEK_API_KEY = apiKey;
+
+    return res.json({ success: true, message: 'DeepSeek API key verified and saved.' });
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
 router.post('/gemini/verify-api-key', async (req, res) => {
   try {
     const { apiKey } = req.body;

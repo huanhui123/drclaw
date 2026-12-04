@@ -184,6 +184,29 @@ export const LOCAL_MODELS = {
 };
 
 /**
+ * DeepSeek (official API, OpenAI-compatible)
+ *
+ * deepseek-v4-flash / deepseek-v4-pro are the current model names.
+ * deepseek-chat / deepseek-reasoner are compatibility aliases for the
+ * non-thinking / thinking modes of deepseek-v4-flash and will be removed
+ * after 2026-07-24, so they stay listed only for older API keys.
+ */
+export const DEEPSEEK_MODELS = {
+  OPTIONS: [
+    { value: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
+    { value: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+    { value: 'deepseek-chat', label: 'DeepSeek Chat (non-thinking)' },
+    { value: 'deepseek-reasoner', label: 'DeepSeek Reasoner (thinking)' },
+  ],
+
+  ALLOWS_CUSTOM: true,
+
+  DEFAULT:
+    (typeof process !== 'undefined' && process.env?.DEEPSEEK_MODEL) ||
+    'deepseek-v4-flash'
+};
+
+/**
  * Gemini (Google) Models
  */
 export const GEMINI_MODELS = {

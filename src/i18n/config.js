@@ -144,6 +144,12 @@ i18n
     },
   });
 
+// Keep <html lang> in sync with the active UI language. A mismatch (an English
+// document rendering Chinese text) makes Chrome/Edge offer to translate the
+// page; the injected <font> wrappers then break React's DOM diffing with
+// "Failed to execute 'removeChild' on 'Node'".
+document.documentElement.lang = i18n.resolvedLanguage || i18n.language || 'en';
+
 // Save language preference when it changes
 i18n.on('languageChanged', (lng) => {
   try {
@@ -151,6 +157,7 @@ i18n.on('languageChanged', (lng) => {
   } catch (error) {
     console.error('Failed to save language preference:', error);
   }
+  document.documentElement.lang = lng;
 });
 
 export default i18n;

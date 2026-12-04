@@ -1,0 +1,43 @@
+# Dependencies and build output
+node_modules
+dist
+release
+build
+
+# Version control / CI / editor state
+.git
+.gitignore
+.github
+.claude
+.cursorindexingignore
+.workbuddy
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+*.pem
+
+# Local runtime data (databases, workspaces, transcripts)
+data
+workspaces
+*.db
+*.db-wal
+*.db-shm
+*.log
+
+# Large assets that only the README needs
+public/screenshots
+
+# Not needed to build or run the web app
+agent-harness
+community-tools
+test
+docs/superpowers
+docs/plans
+docs/workbench
+playwright.config.ts
+playwright.local-model.config.ts
+modify_composer.py
+CHANGELOG.md
+CITATION.cff

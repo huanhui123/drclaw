@@ -28,7 +28,7 @@ export const getSessionDate = (session: SessionWithProvider): Date => {
     return new Date(session.createdAt || 0);
   }
 
-  if (session.__provider === 'codex' || session.__provider === 'gemini' || session.__provider === 'openrouter' || session.__provider === 'nano') {
+  if (session.__provider === 'codex' || session.__provider === 'gemini' || session.__provider === 'openrouter' || session.__provider === 'deepseek' || session.__provider === 'nano') {
     return new Date(session.lastActivity || session.createdAt || 0);
   }
 
@@ -72,7 +72,7 @@ export const getSessionTime = (session: SessionWithProvider): string => {
     return String(session.createdAt || '');
   }
 
-  if (session.__provider === 'codex' || session.__provider === 'gemini' || session.__provider === 'openrouter' || session.__provider === 'nano') {
+  if (session.__provider === 'codex' || session.__provider === 'gemini' || session.__provider === 'openrouter' || session.__provider === 'deepseek' || session.__provider === 'nano') {
     return String(session.lastActivity || session.createdAt || '');
   }
 
@@ -132,6 +132,12 @@ export const getAllSessions = (
     __projectName: project.name,
   }));
 
+  const deepseekSessions = (project.deepseekSessions || []).map((session) => ({
+    ...session,
+    __provider: 'deepseek' as const,
+    __projectName: project.name,
+  }));
+
   const localSessions = (project.localSessions || []).map((session) => ({
     ...session,
     __provider: 'local' as const,
@@ -144,7 +150,7 @@ export const getAllSessions = (
     __projectName: project.name,
   }));
 
-  return [...claudeSessions, ...cursorSessions, ...codexSessions, ...geminiSessions, ...openrouterSessions, ...localSessions, ...nanoSessions].sort(
+  return [...claudeSessions, ...cursorSessions, ...codexSessions, ...geminiSessions, ...openrouterSessions, ...deepseekSessions, ...localSessions, ...nanoSessions].sort(
     (a, b) => getSessionDate(b).getTime() - getSessionDate(a).getTime(),
   );
 };

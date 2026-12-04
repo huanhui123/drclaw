@@ -1277,6 +1277,20 @@ function mapIndexedSessionToProjectSession(session, provider) {
     };
   }
 
+  if (provider === 'deepseek') {
+    return {
+      id: session.id,
+      summary: baseName || 'DeepSeek Session',
+      name: baseName || 'DeepSeek Session',
+      createdAt,
+      lastActivity,
+      messageCount,
+      mode,
+      tags,
+      __provider: 'deepseek',
+    };
+  }
+
   if (provider === 'nano') {
     return {
       id: session.id,
@@ -1313,6 +1327,8 @@ function getSessionPlaceholderName(provider) {
       return 'Gemini Session';
     case 'openrouter':
       return 'OpenRouter Session';
+    case 'deepseek':
+      return 'DeepSeek Session';
     case 'nano':
       return 'Nano Claude Code Session';
     default:
@@ -1491,6 +1507,46 @@ async function reconcileOpenRouterSessionIndex(projectPath, options = {}) {
   }
 }
 
+async function reconcileDeepSeekSessionIndex(projectPath, options = {}) {
+  const { sessionId = null, projectName = null } = options;
+  if (!sessionId) return;
+  const resolvedProjectName = projectName || encodeProjectPath(projectPath);
+  const sessionFile = path.join(os.homedir(), '.dr-claw', 'deepseek-sessions', `${sessionId}.jsonl`);
+  try {
+    const raw = await fs.readFile(sessionFile, 'utf-8');
+    const lines = raw.trim().split('\n').filter(Boolean);
+    let displayName = null;
+    let messageCount = 0;
+    let lastActivity = null;
+    for (const line of lines) {
+      try {
+        const entry = JSON.parse(line);
+        if (entry.role === 'user' && !displayName) {
+          const text = typeof entry.content === 'string' ? entry.content : '';
+          const cleaned = text.replace(/\s*\[Context:[^\]]*\]\s*/gi, '').trim();
+          displayName = cleaned.slice(0, 100) || null;
+        }
+        if (entry.role === 'user' || entry.role === 'assistant') {
+          messageCount++;
+        }
+        if (entry.ts) lastActivity = entry.ts;
+      } catch {}
+    }
+    const { sessionDb } = await import('./database/db.js');
+    sessionDb.upsertSession(
+      sessionId,
+      resolvedProjectName,
+      'deepseek',
+      displayName || 'DeepSeek Session',
+      lastActivity || new Date().toISOString(),
+      messageCount,
+      null,
+    );
+  } catch (err) {
+    console.warn(`[DeepSeek] Failed to reconcile session ${sessionId}:`, err.message);
+  }
+}
+
 async function reconcileLocalGPUSessionIndex(projectPath, options = {}) {
   const { sessionId = null, projectName = null } = options;
   if (!sessionId) return;
@@ -1654,6 +1710,7 @@ async function getProjects(userId, progressCallback = null) {
       const codexSessions = projectSessions.filter((session) => session.provider === 'codex');
       const geminiSessions = projectSessions.filter((session) => session.provider === 'gemini');
       const openrouterSessions = projectSessions.filter((session) => session.provider === 'openrouter');
+      const deepseekSessions = projectSessions.filter((session) => session.provider === 'deepseek');
       const localSessions = projectSessions.filter((session) => session.provider === 'local');
       const nanoSessions = projectSessions.filter((session) => session.provider === 'nano');
 
@@ -1666,6 +1723,7 @@ async function getProjects(userId, progressCallback = null) {
       project.codexSessions = codexSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'codex'));
       project.geminiSessions = geminiSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'gemini'));
       project.openrouterSessions = openrouterSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'openrouter'));
+      project.deepseekSessions = deepseekSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'deepseek'));
       project.localSessions = localSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'local'));
       project.nanoSessions = nanoSessions.slice(0, 5).map((session) => mapIndexedSessionToProjectSession(session, 'nano'));
 
@@ -2442,6 +2500,77 @@ async function getSessionMessages(projectName, sessionId, limit = null, offset =
     }
   }
 
+  if (provider === 'deepseek') {
+    const deepseekSessionFile = path.join(os.homedir(), '.dr-claw', 'deepseek-sessions', `${sessionId}.jsonl`);
+    console.log(`[DEBUG] Reading DeepSeek session file: ${deepseekSessionFile}`);
+    try {
+      await fs.access(deepseekSessionFile);
+      const messages = [];
+      const raw = await fs.readFile(deepseekSessionFile, 'utf-8');
+      for (const line of raw.trim().split('\n').filter(Boolean)) {
+        try {
+          const entry = JSON.parse(line);
+          if (entry.role === 'system') continue;
+          if (entry.role === 'user') {
+            messages.push({
+              type: 'message',
+              role: 'user',
+              content: entry.content || '',
+              timestamp: entry.ts,
+            });
+          } else if (entry.role === 'assistant') {
+            if (entry.content) {
+              messages.push({
+                type: 'message',
+                role: 'assistant',
+                content: entry.content,
+                timestamp: entry.ts,
+              });
+            }
+            if (Array.isArray(entry.tool_calls)) {
+              for (const tc of entry.tool_calls) {
+                let toolInput;
+                try { toolInput = tc.function?.arguments || '{}'; } catch { toolInput = '{}'; }
+                messages.push({
+                  type: 'tool_use',
+                  timestamp: entry.ts,
+                  toolName: tc.function?.name || 'unknown',
+                  toolInput,
+                  toolCallId: tc.id,
+                });
+              }
+            }
+          } else if (entry.role === 'tool') {
+            messages.push({
+              type: 'tool_result',
+              role: 'tool',
+              output: entry.content,
+              tool_call_id: entry.tool_call_id,
+              toolCallId: entry.tool_call_id,
+              timestamp: entry.ts,
+            });
+          }
+        } catch {}
+      }
+
+      const total = messages.length;
+      if (limit === null) return messages;
+
+      const startIndex = Math.max(0, total - offset - limit);
+      const endIndex = total - offset;
+      return {
+        messages: messages.slice(startIndex, endIndex),
+        total,
+        hasMore: startIndex > 0,
+        offset,
+        limit,
+      };
+    } catch (e) {
+      console.warn(`Could not read DeepSeek session ${sessionId}:`, e.message);
+      return limit === null ? [] : { messages: [], total: 0, hasMore: false };
+    }
+  }
+
   if (provider === 'local') {
     const localSessionFile = path.join(os.homedir(), '.dr-claw', 'localgpu-sessions', `${sessionId}.jsonl`);
     console.log(`[DEBUG] Reading Local GPU session file: ${localSessionFile}`);
@@ -2756,6 +2885,32 @@ async function deleteSession(projectName, sessionId, provider = 'claude') {
     }
 
     throw new Error(`OpenRouter session ${sessionId} not found in file system or index`);
+  }
+
+  if (provider === 'deepseek') {
+    const deepseekSessionFile = path.join(os.homedir(), '.dr-claw', 'deepseek-sessions', `${sessionId}.jsonl`);
+    let deletedFile = false;
+    try {
+      await fs.unlink(deepseekSessionFile);
+      deletedFile = true;
+    } catch (e) {
+      if (e?.code !== 'ENOENT') {
+        console.error(`[DeepSeek] Failed to delete session ${sessionId}:`, e.message);
+        throw new Error(`Failed to delete DeepSeek session: ${e.message}`);
+      }
+    }
+
+    const deletedIndex = indexedSession?.provider === 'deepseek' || deletedFile;
+    if (deletedIndex) {
+      sessionDb.deleteSession(sessionId);
+    }
+
+    if (deletedFile || deletedIndex) {
+      console.log(`[DeepSeek] Deleted session ${sessionId}${deletedFile ? ` file: ${deepseekSessionFile}` : ' from index only'}`);
+      return true;
+    }
+
+    throw new Error(`DeepSeek session ${sessionId} not found in file system or index`);
   }
 
   if (provider === 'local') {
@@ -4590,6 +4745,8 @@ async function collectContentSearchFiles(projects) {
       filePath = path.join(homeDir, '.gemini', 'sessions', `${session.id}.jsonl`);
     } else if (session.provider === 'openrouter') {
       filePath = path.join(homeDir, '.dr-claw', 'openrouter-sessions', `${session.id}.jsonl`);
+    } else if (session.provider === 'deepseek') {
+      filePath = path.join(homeDir, '.dr-claw', 'deepseek-sessions', `${session.id}.jsonl`);
     } else if (session.provider === 'local') {
       filePath = path.join(homeDir, '.dr-claw', 'localgpu-sessions', `${session.id}.jsonl`);
     } else if (session.provider === 'nano') {
@@ -4906,6 +5063,7 @@ export {
   reconcileCodexSessionIndex,
   reconcileGeminiSessionIndex,
   reconcileOpenRouterSessionIndex,
+  reconcileDeepSeekSessionIndex,
   reconcileLocalGPUSessionIndex,
   ensureProjectSkillLinks,
   getWorkspaceRootFromConfig,

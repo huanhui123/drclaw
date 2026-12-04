@@ -1,4 +1,4 @@
-export type SessionProvider = 'claude' | 'cursor' | 'codex' | 'gemini' | 'openrouter' | 'local' | 'nano';
+export type SessionProvider = 'claude' | 'cursor' | 'codex' | 'gemini' | 'openrouter' | 'deepseek' | 'local' | 'nano';
 
 export type SessionMode = 'research' | 'workspace_qa';
 
@@ -78,6 +78,7 @@ export interface Project {
   codexSessions?: ProjectSession[];
   geminiSessions?: ProjectSession[];
   openrouterSessions?: ProjectSession[];
+  deepseekSessions?: ProjectSession[];
   localSessions?: ProjectSession[];
   nanoSessions?: ProjectSession[];
   sessionMeta?: ProjectSessionMeta;

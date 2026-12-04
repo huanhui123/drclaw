@@ -92,6 +92,7 @@ const projectsHaveChanges = (
       serialize(nextProject.codexSessions) !== serialize(prevProject.codexSessions) ||
       serialize(nextProject.geminiSessions) !== serialize(prevProject.geminiSessions) ||
       serialize(nextProject.openrouterSessions) !== serialize(prevProject.openrouterSessions) ||
+      serialize(nextProject.deepseekSessions) !== serialize(prevProject.deepseekSessions) ||
       serialize(nextProject.localSessions) !== serialize(prevProject.localSessions) ||
       serialize(nextProject.nanoSessions) !== serialize(prevProject.nanoSessions)
     );
@@ -105,6 +106,7 @@ const getProjectSessions = (project: Project): ProjectSession[] => {
     ...(project.cursorSessions ?? []),
     ...(project.geminiSessions ?? []),
     ...(project.openrouterSessions ?? []),
+    ...(project.deepseekSessions ?? []),
     ...(project.localSessions ?? []),
     ...(project.nanoSessions ?? []),
   ];
@@ -168,6 +170,7 @@ const applySessionTagsToProject = (
   const nextCodexSessions = applySessionTagsToList(project.codexSessions, detail, 'codex');
   const nextGeminiSessions = applySessionTagsToList(project.geminiSessions, detail, 'gemini');
   const nextOpenrouterSessions = applySessionTagsToList(project.openrouterSessions, detail, 'openrouter');
+  const nextDeepseekSessions = applySessionTagsToList(project.deepseekSessions, detail, 'deepseek');
   const nextLocalSessions = applySessionTagsToList(project.localSessions, detail, 'local');
   const nextNanoSessions = applySessionTagsToList(project.nanoSessions, detail, 'nano');
 
@@ -177,6 +180,7 @@ const applySessionTagsToProject = (
     nextCodexSessions === project.codexSessions &&
     nextGeminiSessions === project.geminiSessions &&
     nextOpenrouterSessions === project.openrouterSessions &&
+    nextDeepseekSessions === project.deepseekSessions &&
     nextLocalSessions === project.localSessions &&
     nextNanoSessions === project.nanoSessions
   ) {
@@ -190,6 +194,7 @@ const applySessionTagsToProject = (
     codexSessions: nextCodexSessions,
     geminiSessions: nextGeminiSessions,
     openrouterSessions: nextOpenrouterSessions,
+    deepseekSessions: nextDeepseekSessions,
     localSessions: nextLocalSessions,
     nanoSessions: nextNanoSessions,
   };
@@ -461,6 +466,7 @@ export function useProjectsState({
           codexSessions: updateSessionList(project.codexSessions, 'codex'),
           geminiSessions: updateSessionList(project.geminiSessions, 'gemini'),
           openrouterSessions: updateSessionList(project.openrouterSessions, 'openrouter'),
+          deepseekSessions: updateSessionList(project.deepseekSessions, 'deepseek'),
           localSessions: updateSessionList(project.localSessions, 'local'),
           nanoSessions: updateSessionList(project.nanoSessions, 'nano'),
         };
@@ -471,6 +477,7 @@ export function useProjectsState({
             : createdProvider === 'codex' ? 'codexSessions'
             : createdProvider === 'gemini' ? 'geminiSessions'
             : createdProvider === 'openrouter' ? 'openrouterSessions'
+            : createdProvider === 'deepseek' ? 'deepseekSessions'
             : createdProvider === 'local' ? 'localSessions'
             : createdProvider === 'nano' ? 'nanoSessions'
             : null;
@@ -483,7 +490,9 @@ export function useProjectsState({
                 ? 'Local GPU Session'
                 : createdProvider === 'nano'
                   ? 'Nano Claude Code Session'
-                  : 'New Session';
+                  : createdProvider === 'deepseek'
+                    ? 'DeepSeek Session'
+                    : 'New Session';
               const newSession: ProjectSession = {
                 id: latestMessage.sessionId as string,
                 name: createdDisplayName || fallbackName,
@@ -686,6 +695,13 @@ export function useProjectsState({
       if (openrouterSession) {
         matchedProject = project;
         matchedSession = { ...openrouterSession, __provider: 'openrouter' };
+        break;
+      }
+
+      const deepseekSession = project.deepseekSessions?.find((session) => session.id === targetSessionId);
+      if (deepseekSession) {
+        matchedProject = project;
+        matchedSession = { ...deepseekSession, __provider: 'deepseek' };
         break;
       }
 
@@ -925,6 +941,7 @@ export function useProjectsState({
           codexSessions: filterOut(project.codexSessions),
           geminiSessions: filterOut(project.geminiSessions),
           openrouterSessions: filterOut(project.openrouterSessions),
+          deepseekSessions: filterOut(project.deepseekSessions),
           localSessions: filterOut(project.localSessions),
           nanoSessions: filterOut(project.nanoSessions),
           sessionMeta: {

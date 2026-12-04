@@ -3,7 +3,7 @@ import type { ResearchStatus } from './useResearchStatus';
 
 const SESSION_FIELDS = [
   ['sessions', 'claude'], ['cursorSessions', 'cursor'], ['codexSessions', 'codex'],
-  ['geminiSessions', 'gemini'], ['openrouterSessions', 'openrouter'],
+  ['geminiSessions', 'gemini'], ['openrouterSessions', 'openrouter'], ['deepseekSessions', 'deepseek'],
   ['localSessions', 'local'], ['nanoSessions', 'nano'],
 ] as const;
 

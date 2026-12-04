@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { authenticatedFetch } from '../../../utils/api';
-import { CLAUDE_MODELS, CODEX_MODELS, CURSOR_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../shared/modelConstants';
+import { getProviderSettingsKey } from '../utils/chatStorage';
+import { CLAUDE_MODELS, CODEX_MODELS, CURSOR_MODELS, DEEPSEEK_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../shared/modelConstants';
 import type { PendingPermissionRequest, PermissionMode, Provider } from '../types/types';
 import type { ProjectSession, SessionProvider } from '../../../types/app';
 
@@ -30,6 +31,23 @@ function readStoredModel(key: string, providerSlot: string, fallback: string): s
   return stored;
 }
 
+/**
+ * Settings → Permissions stores the per-provider default in `<provider>-settings`.
+ * The composer keeps its own per-provider override
+ * (`permissionMode-provider-<provider>`); when that is absent, honour the
+ * Settings value instead of always falling back to `default`.
+ */
+function readStoredPermissionMode(provider: SessionProvider): string | null {
+  try {
+    const raw = localStorage.getItem(getProviderSettingsKey(provider));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return typeof parsed?.permissionMode === 'string' ? parsed.permissionMode : null;
+  } catch {
+    return null;
+  }
+}
+
 export function useChatProviderState({ selectedSession }: UseChatProviderStateArgs) {
   const [permissionMode, setPermissionMode] = useState<PermissionMode>('default');
   const [pendingPermissionRequests, setPendingPermissionRequests] = useState<PendingPermissionRequest[]>([]);
@@ -50,6 +68,9 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
   });
   const [openrouterModel, setOpenrouterModel] = useState<string>(() => {
     return localStorage.getItem('openrouter-model') || OPENROUTER_MODELS.DEFAULT;
+  });
+  const [deepseekModel, setDeepseekModel] = useState<string>(() => {
+    return localStorage.getItem('deepseek-model') || DEEPSEEK_MODELS.DEFAULT;
   });
   const [localModel, setLocalModel] = useState<string>(() => {
     return localStorage.getItem('local-model') || LOCAL_MODELS.DEFAULT;
@@ -80,9 +101,12 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
   useEffect(() => {
     const validModes = getProviderPermissionModes(provider);
     const providerMode = localStorage.getItem(getProviderModeStorageKey(provider));
+    const settingsMode = readStoredPermissionMode(provider);
     const defaultMode: PermissionMode = validModes.includes((providerMode as PermissionMode))
       ? (providerMode as PermissionMode)
-      : 'default';
+      : validModes.includes((settingsMode as PermissionMode))
+        ? (settingsMode as PermissionMode)
+        : 'default';
 
     if (!selectedSession?.id) {
       setPermissionMode(defaultMode);
@@ -96,6 +120,25 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
       setPermissionMode(defaultMode);
     }
   }, [selectedSession?.id, provider, getProviderPermissionModes, getProviderModeStorageKey]);
+
+  // Settings → Permissions saves into local storage; pick the change up without
+  // requiring a reload. A composer-level override still wins.
+  useEffect(() => {
+    const syncFromSettings = () => {
+      if (localStorage.getItem(getProviderModeStorageKey(provider))) return;
+      const validModes = getProviderPermissionModes(provider);
+      const settingsMode = readStoredPermissionMode(provider);
+      if (settingsMode && validModes.includes(settingsMode as PermissionMode)) {
+        setPermissionMode(settingsMode as PermissionMode);
+        if (selectedSession?.id) {
+          localStorage.setItem(`permissionMode-${selectedSession.id}`, settingsMode);
+        }
+      }
+    };
+
+    window.addEventListener('permission-settings-changed', syncFromSettings);
+    return () => window.removeEventListener('permission-settings-changed', syncFromSettings);
+  }, [provider, selectedSession?.id, getProviderPermissionModes, getProviderModeStorageKey]);
 
   useEffect(() => {
     if (!selectedSession?.__provider || selectedSession.__provider === provider) {
@@ -169,6 +212,8 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
     setGeminiModel,
     openrouterModel,
     setOpenrouterModel,
+    deepseekModel,
+    setDeepseekModel,
     localModel,
     setLocalModel,
     nanoModel,

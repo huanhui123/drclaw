@@ -24,7 +24,7 @@ import { readCliAvailability, writeCliAvailability } from '../../../utils/cliAva
 import { Button } from '../../ui/button';
 import type { PendingAutoIntake } from '../../../types/app';
 import type { EditingFile, DiffInfo } from '../../main-content/types/types';
-import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../shared/modelConstants';
+import { CLAUDE_MODELS, CURSOR_MODELS, CODEX_MODELS, DEEPSEEK_MODELS, GEMINI_MODELS, LOCAL_MODELS, NANO_CLAUDE_CODE_MODELS, OPENROUTER_MODELS } from '../../../../shared/modelConstants';
 import { getProviderDisplayName } from '../utils/chatFormatting';
 import { buildEditableMessageDraft, buildReplayMessageDraft, getChatMessageId, getMessageReplayContent } from '../utils/chatMessages';
 import { normalizePath, toRelativePath, isSafePath, fileNameFromPath } from '../../../utils/pathUtils';
@@ -40,6 +40,7 @@ const DEFAULT_PROVIDER_AVAILABILITY: Record<Provider, ProviderAvailability> = {
   codex: { cliAvailable: true, cliCommand: 'codex', installHint: null },
   gemini: { cliAvailable: true, cliCommand: 'gemini', installHint: null },
   openrouter: { cliAvailable: true, cliCommand: 'openrouter', installHint: null },
+  deepseek: { cliAvailable: true, cliCommand: 'deepseek', installHint: null },
   local: { cliAvailable: true, cliCommand: null, installHint: null },
   nano: { cliAvailable: true, cliCommand: 'nano-claude-code', installHint: null },
 };
@@ -66,6 +67,7 @@ const ANALYSIS_PROVIDERS: Array<{ id: Provider; label: string }> = [
   { id: 'gemini', label: 'Gemini CLI' },
   { id: 'codex', label: 'Codex' },
   { id: 'openrouter', label: 'OpenRouter' },
+  { id: 'deepseek', label: 'DeepSeek' },
 ];
 
 const getProviderModelConfig = (provider: Provider) => {
@@ -73,6 +75,7 @@ const getProviderModelConfig = (provider: Provider) => {
   if (provider === 'codex') return CODEX_MODELS;
   if (provider === 'gemini') return GEMINI_MODELS;
   if (provider === 'openrouter') return OPENROUTER_MODELS;
+  if (provider === 'deepseek') return DEEPSEEK_MODELS;
   if (provider === 'local') return LOCAL_MODELS;
   if (provider === 'nano') return NANO_CLAUDE_CODE_MODELS;
   return CURSOR_MODELS;
@@ -185,6 +188,8 @@ function ChatInterface({
     setGeminiModel,
     openrouterModel,
     setOpenrouterModel,
+    deepseekModel,
+    setDeepseekModel,
     localModel,
     setLocalModel,
     nanoModel,
@@ -334,6 +339,7 @@ function ChatInterface({
     codexReasoningEfforts,
     geminiModel,
     openrouterModel,
+    deepseekModel,
     localModel,
     nanoModel,
     isLoading,
@@ -470,6 +476,7 @@ function ChatInterface({
       codex: cached.codex ?? DEFAULT_PROVIDER_AVAILABILITY.codex,
       gemini: cached.gemini ?? DEFAULT_PROVIDER_AVAILABILITY.gemini,
       openrouter: cached.openrouter ?? DEFAULT_PROVIDER_AVAILABILITY.openrouter,
+      deepseek: cached.deepseek ?? DEFAULT_PROVIDER_AVAILABILITY.deepseek,
       local: cached.local ?? DEFAULT_PROVIDER_AVAILABILITY.local,
       nano: cached.nano ?? DEFAULT_PROVIDER_AVAILABILITY.nano,
     };
@@ -480,10 +487,11 @@ function ChatInterface({
     if (importedProjectAnalysisProvider === 'codex') return codexModel;
     if (importedProjectAnalysisProvider === 'gemini') return geminiModel;
     if (importedProjectAnalysisProvider === 'openrouter') return openrouterModel;
+    if (importedProjectAnalysisProvider === 'deepseek') return deepseekModel;
     if (importedProjectAnalysisProvider === 'local') return localModel;
     if (importedProjectAnalysisProvider === 'nano') return nanoModel;
     return cursorModel;
-  }, [claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, localModel, nanoModel, importedProjectAnalysisProvider]);
+  }, [claudeModel, codexModel, cursorModel, geminiModel, openrouterModel, deepseekModel, localModel, nanoModel, importedProjectAnalysisProvider]);
 
   const handleStartTaskInChat = useCallback((prompt?: string, task?: { stage?: string } | null) => {
     const nextPrompt = prompt && prompt.trim()
@@ -510,6 +518,7 @@ function ChatInterface({
         { provider: 'codex', endpoint: '/api/cli/codex/status', fallbackCommand: 'codex' },
         { provider: 'gemini', endpoint: '/api/cli/gemini/status', fallbackCommand: 'gemini' },
         { provider: 'openrouter', endpoint: '/api/cli/openrouter/status', fallbackCommand: 'openrouter' },
+        { provider: 'deepseek', endpoint: '/api/cli/deepseek/status', fallbackCommand: 'deepseek' },
         { provider: 'nano', endpoint: '/api/cli/nano/status', fallbackCommand: 'nano-claude-code' },
       ];
 
@@ -556,7 +565,7 @@ function ChatInterface({
 
   useEffect(() => {
     if (providerAvailability[provider]?.cliAvailable === false) {
-      const fallbackProvider = (['claude', 'cursor', 'codex', 'gemini', 'openrouter', 'local', 'nano'] as const).find(
+      const fallbackProvider = (['claude', 'cursor', 'codex', 'gemini', 'openrouter', 'deepseek', 'local', 'nano'] as const).find(
         (candidate) => providerAvailability[candidate]?.cliAvailable !== false,
       );
 
@@ -1019,6 +1028,8 @@ function ChatInterface({
           setGeminiModel={setGeminiModel}
           openrouterModel={openrouterModel}
           setOpenrouterModel={setOpenrouterModel}
+          deepseekModel={deepseekModel}
+          setDeepseekModel={setDeepseekModel}
           localModel={localModel}
           setLocalModel={setLocalModel}
           nanoModel={nanoModel}

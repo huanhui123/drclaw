@@ -1,0 +1,64 @@
+name: dr-claw
+
+services:
+  dr-claw:
+    build:
+      context: .
+      args:
+        # Set to "true" to bake Claude Code + Gemini CLI into the image.
+        INSTALL_AGENT_CLIS: "${INSTALL_AGENT_CLIS:-false}"
+        # Debian package mirror; switch to deb.debian.org outside mainland China.
+        APT_MIRROR: "${APT_MIRROR:-mirrors.aliyun.com}"
+    image: dr-claw:${DRCLAW_VERSION:-latest}
+    container_name: dr-claw
+    restart: unless-stopped
+
+    ports:
+      - "${DRCLAW_PORT:-3001}:3001"
+
+    environment:
+      TZ: "${TZ:-Asia/Shanghai}"
+      PORT: "3001"
+      HOST: "0.0.0.0"
+      # Everything stateful lives under /data so one volume is enough.
+      HOME: /data/home
+      DATABASE_PATH: /data/db/auth.db
+      WORKSPACES_ROOT: /workspaces
+
+      # Leave empty to auto-generate and persist a secret in /data/db.
+      JWT_SECRET: "${JWT_SECRET:-}"
+
+      # Model providers — the app runs without any of them, but at least one
+      # (or a CLI) is needed to actually talk to a model.
+      DEEPSEEK_API_KEY: "${DEEPSEEK_API_KEY:-}"
+      DEEPSEEK_BASE_URL: "${DEEPSEEK_BASE_URL:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+
+    volumes:
+      # Database, JWT secret, session transcripts, CLI credentials.
+      - drclaw-data:/data
+      # Projects created from the UI. Point this at a host directory to edit
+      # them with your own tools (the entrypoint fixes ownership on start).
+      - ./workspaces:/workspaces
+
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+
+    # Give in-flight turns and SQLite WAL writes time to flush on `docker stop`.
+    stop_grace_period: 30s
+
+    # Optional: reuse CLI credentials already logged in on the host.
+    # volumes:
+    #   - ${HOME}/.claude:/data/home/.claude
+    #   - ${HOME}/.codex:/data/home/.codex
+    #   - ${HOME}/.gemini:/data/home/.gemini
+
+volumes:
+  drclaw-data:
+    # Fixed name so backup commands and docs do not depend on the project prefix.
+    name: drclaw-data

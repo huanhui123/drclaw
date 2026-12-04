@@ -5,6 +5,7 @@ export const GEMINI_SETTINGS_KEY = 'gemini-settings';
 export const CURSOR_SETTINGS_KEY = 'cursor-tools-settings';
 export const CODEX_SETTINGS_KEY = 'codex-settings';
 export const NANO_SETTINGS_KEY = 'nano-claude-code-settings';
+export const DEEPSEEK_SETTINGS_KEY = 'deepseek-settings';
 const SESSION_TIMER_PREFIX = 'session_timer_start_';
 
 const safeSessionStorage = {
@@ -38,6 +39,7 @@ export function getProviderSettingsKey(provider?: string) {
     case 'cursor': return CURSOR_SETTINGS_KEY;
     case 'codex': return CODEX_SETTINGS_KEY;
     case 'nano': return NANO_SETTINGS_KEY;
+    case 'deepseek': return DEEPSEEK_SETTINGS_KEY;
     default: return CLAUDE_SETTINGS_KEY;
   }
 }

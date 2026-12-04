@@ -195,6 +195,16 @@ export function getProviderDisplayName(provider: string): string {
     }
     return 'OpenRouter';
   }
+  if (provider === 'deepseek') {
+    const model = localStorage.getItem('deepseek-model') || '';
+    if (model) {
+      return model
+        .replace(/^deepseek-/, 'DeepSeek ')
+        .replace(/-/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    }
+    return 'DeepSeek';
+  }
   if (provider === 'local') {
     const model = localStorage.getItem('local-model') || '';
     if (model) {

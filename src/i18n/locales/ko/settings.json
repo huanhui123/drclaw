@@ -355,6 +355,9 @@
       "openrouter": {
         "description": "OpenRouter API를 통해 모든 모델로 라우팅"
       },
+      "deepseek": {
+        "description": "DeepSeek 공식 API를 통한 V4 모델"
+      },
       "local": {
         "description": "로컬 GPU에서 오픈소스 모델 실행",
         "gpuDetectNetworkError": "GPU 감지를 위해 앱 서버에 연결할 수 없습니다. 연결을 확인한 뒤 다시 시도하세요.",
@@ -452,6 +455,30 @@
         "acceptEdits": "sandboxMode=workspace-write, approvalPolicy=never. 프로젝트 디렉토리 내에서 모든 명령어 자동 실행.",
         "bypassPermissions": "sandboxMode=danger-full-access, approvalPolicy=never. 전체 시스템 접근, 신뢰할 수 있는 환경에서만 사용하세요.",
         "overrideNote": "채팅 인터페이스의 모드 버튼을 사용하여 세션별로 재정의할 수 있습니다."
+      }
+    },
+    "deepseek": {
+      "permissionMode": "권한 모드",
+      "description": "DeepSeek이 파일 수정과 명령 실행을 처리하는 방식을 제어합니다",
+      "modes": {
+        "default": {
+          "title": "기본",
+          "description": "읽기 전용 도구는 자동 실행되고, 파일 쓰기와 명령 실행은 승인을 요청합니다."
+        },
+        "acceptEdits": {
+          "title": "편집 허용",
+          "description": "파일 쓰기와 편집은 자동 실행되고, 명령 실행은 계속 승인을 요청합니다."
+        },
+        "bypassPermissions": {
+          "title": "권한 우회",
+          "description": "모든 도구 호출이 묻지 않고 실행됩니다. 신뢰할 수 있는 프로젝트에서만 사용하세요."
+        }
+      },
+      "technicalDetails": "기술 세부 정보",
+      "technicalInfo": {
+        "default": "permissionMode=default. 읽기 전용 도구(Read/Glob/Grep/LS/WebFetch/WebSearch/TodoWrite)는 자동 허용, Write/Edit/Bash는 매번 승인합니다.",
+        "acceptEdits": "permissionMode=acceptEdits. Write와 Edit는 자동 허용, Bash는 계속 승인합니다.",
+        "bypassPermissions": "permissionMode=bypassPermissions. 승인 요청 없이 모든 도구가 즉시 실행됩니다."
       }
     },
     "actions": {
