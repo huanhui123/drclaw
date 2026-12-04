@@ -10,6 +10,17 @@
   出口到境外 ←──────────────── 请求反向回流 ────────────────┘
 ```
 
+## 两种版本
+
+| 文件 | 说明 |
+|---|---|
+| **`代理隧道.exe`** | **推荐**。Python + paramiko 打包的独立程序，15 MB，双击即用，不依赖 Python / PowerShell / OpenSSH / plink |
+| `启动代理隧道.bat` | PowerShell 版，调用系统 `ssh.exe` 或同目录 `plink.exe`，适合需要看源码调整的场景 |
+
+两个版本共用同一份配置：`%APPDATA%\DrClawProxyTunnel\config.json`，切换后输入框里的地址、端口都还在。
+
+exe 版用 paramiko 直接建 SSH 反向隧道，认证方式和 PowerShell 版一致（填密码走密码认证，留空走 `~/.ssh/id_ed25519`）。
+
 ## 前置条件
 
 1. 本机有可用的 HTTP 代理，默认监听 `127.0.0.1:12334`（Hiddify 的混合端口）。用 Clash 的话改成 `7890`
