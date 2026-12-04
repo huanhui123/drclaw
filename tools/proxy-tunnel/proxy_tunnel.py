@@ -12,10 +12,11 @@
 import json
 import os
 import socket
+import subprocess
 import threading
 import tkinter as tk
 from datetime import datetime
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import paramiko
 
@@ -124,11 +125,8 @@ class TunnelApp:
         ttk.Label(conn, text="SSH 用户").grid(row=1, column=0, sticky="w", **pad)
         self.var_user = tk.StringVar(value=self.cfg["user"])
         ttk.Entry(conn, textvariable=self.var_user, width=14).grid(row=1, column=1, sticky="w", **pad)
-
-        ttk.Label(conn, text="密码").grid(row=1, column=2, sticky="w", **pad)
-        self.var_password = tk.StringVar(value=self.cfg["password"])
-        ttk.Entry(conn, textvariable=self.var_password, width=20, show="*").grid(
-            row=1, column=3, sticky="w", **pad
+        ttk.Button(conn, text="配置免密登录", width=14, command=self.configure_key).grid(
+            row=1, column=2, columnspan=2, sticky="w", **pad
         )
 
         ttk.Label(conn, text="私钥文件").grid(row=2, column=0, sticky="w", **pad)
@@ -148,7 +146,7 @@ class TunnelApp:
         ttk.Checkbutton(conn, text="断线后自动重连", variable=self.var_retry).grid(
             row=4, column=1, sticky="w", **pad
         )
-        ttk.Label(conn, text="留空密码则用私钥认证", foreground="#666666").grid(
+        ttk.Label(conn, text="使用 SSH 私钥认证，首次请点「配置免密登录」上传公钥", foreground="#666666").grid(
             row=5, column=0, columnspan=4, sticky="w", padx=6, pady=(0, 6)
         )
 
@@ -180,6 +178,81 @@ class TunnelApp:
         path = filedialog.askopenfilename(title="选择私钥文件", initialdir=os.path.expanduser("~/.ssh"))
         if path:
             self.var_key.set(path)
+
+    def configure_key(self):
+        """生成（如缺失）并上传 SSH 公钥。密码只在本次操作中用到，不落盘。"""
+        server = self.var_server.get().strip()
+        user = self.var_user.get().strip()
+        ssh_port = parse_port(self.var_ssh_port.get(), 22)
+        key_path = self.var_key.get().strip() or os.path.join(os.path.expanduser("~"), ".ssh", "id_ed25519")
+
+        if not server or not user:
+            messagebox.showwarning("参数缺失", "请先填写服务器地址和用户名")
+            return
+
+        password = simpledialog.askstring(
+            "配置免密登录",
+            f"输入 {user}@{server} 的密码\n（仅用于上传公钥，不会保存）",
+            show="*",
+            parent=self.root,
+        )
+        if not password:
+            return
+
+        def work():
+            try:
+                if not os.path.exists(key_path):
+                    os.makedirs(os.path.dirname(key_path), exist_ok=True)
+                    self.log(f"生成新密钥：{key_path}")
+                    subprocess.run(
+                        ["ssh-keygen", "-t", "ed25519", "-N", "", "-C", "dr-claw-tunnel", "-f", key_path],
+                        check=True,
+                        capture_output=True,
+                    )
+
+                pub_path = key_path + ".pub"
+                if not os.path.exists(pub_path):
+                    raise RuntimeError(f"公钥文件不存在：{pub_path}")
+                with open(pub_path, "r", encoding="utf-8") as fh:
+                    pub = fh.read().strip()
+
+                self.log(f"正在上传公钥到 {user}@{server}…")
+                client = paramiko.SSHClient()
+                try:
+                    client.load_system_host_keys()
+                except Exception:
+                    pass
+                client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+                client.connect(
+                    hostname=server,
+                    port=ssh_port,
+                    username=user,
+                    password=password,
+                    timeout=15,
+                    banner_timeout=15,
+                    auth_timeout=15,
+                )
+                cmd = (
+                    "mkdir -p ~/.ssh && chmod 700 ~/.ssh && "
+                    "touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys; "
+                    f"grep -qxF '{pub}' ~/.ssh/authorized_keys || echo '{pub}' >> ~/.ssh/authorized_keys"
+                )
+                _stdin, stdout, stderr = client.exec_command(cmd)
+                rc = stdout.channel.recv_exit_status()
+                err = stderr.read().decode("utf-8", "replace").strip()
+                client.close()
+                if rc != 0:
+                    raise RuntimeError(f"写入 authorized_keys 失败：{err or rc}")
+
+                self.log("公钥已写入服务器，现在可以点「建立隧道」")
+                self.root.after(
+                    0, lambda: messagebox.showinfo("完成", "免密登录配置完成，可以建立隧道了")
+                )
+            except Exception as exc:
+                self.log(f"配置失败：{exc}")
+                self.root.after(0, lambda: messagebox.showerror("配置失败", str(exc)))
+
+        threading.Thread(target=work, daemon=True).start()
 
     # ------------------------------------------------------------- log
 
@@ -218,7 +291,6 @@ class TunnelApp:
         cfg = {
             "server": server,
             "user": user,
-            "password": self.var_password.get(),
             "ssh_port": self.var_ssh_port.get().strip() or "22",
             "local_port": self.var_local.get().strip() or "12334",
             "remote_port": self.var_remote.get().strip() or "7890",
@@ -288,7 +360,6 @@ class TunnelApp:
         ssh_port = parse_port(cfg.get("ssh_port"), 22)
         local_port = parse_port(cfg.get("local_port"), 12334)
         remote_port = parse_port(cfg.get("remote_port"), 7890)
-        password = cfg.get("password") or ""
         key_path = cfg.get("key_path") or ""
 
         self.log(f"正在连接 {user}@{server}:{ssh_port}（本地 {local_port} → 服务器 {remote_port}）")
@@ -308,14 +379,10 @@ class TunnelApp:
             "banner_timeout": 15,
             "auth_timeout": 15,
         }
-        if password:
-            connect_kwargs["password"] = password
-            self.log("使用密码认证")
-        else:
-            if not key_path or not os.path.exists(key_path):
-                raise RuntimeError(f"私钥文件不存在：{key_path}")
-            connect_kwargs["key_filename"] = key_path
-            self.log(f"使用私钥认证：{key_path}")
+        if not key_path or not os.path.exists(key_path):
+            raise RuntimeError(f"私钥文件不存在：{key_path}\n请先点「配置免密登录」")
+        connect_kwargs["key_filename"] = key_path
+        self.log(f"使用私钥认证：{key_path}")
 
         client.connect(**connect_kwargs)
         transport = client.get_transport()
