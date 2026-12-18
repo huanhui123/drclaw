@@ -397,6 +397,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ sourcePath, skillNames }),
     }),
+  uploadGlobalSkills: (formData) =>
+    authenticatedFetch('/api/skills/upload', {
+      method: 'POST',
+      body: formData,
+      headers: {}, // Let browser set multipart boundary
+    }),
   deleteProjectSkill: (projectName, skillDirName) =>
     authenticatedFetch(`/api/skills/${encodeURIComponent(projectName)}/${encodeURIComponent(skillDirName)}`, {
       method: 'DELETE',

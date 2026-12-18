@@ -232,6 +232,43 @@ async function validateZipBuffer(buffer) {
   };
 }
 
+/** Normalize a browser-supplied relative path ("/skill/SKILL.md" → "skill/SKILL.md"). */
+function sanitizeUploadPath(raw) {
+  if (typeof raw !== 'string') return null;
+  const normalized = raw.replace(/\\/g, '/').replace(/^(\.\/|\/)+/, '');
+  const parts = normalized.split('/').filter(Boolean);
+  if (parts.length === 0) return null;
+  if (parts.some((part) => part === '.' || part === '..')) return null;
+  return parts.join('/');
+}
+
+/** OS/metadata junk that browsers include when uploading folders. */
+function isJunkSkillPath(relativePath) {
+  const segments = relativePath.split('/');
+  if (segments.includes('__MACOSX')) return true;
+  const base = segments[segments.length - 1];
+  return base === '.DS_Store' || base === 'Thumbs.db';
+}
+
+/** Write the validated zip's skill files (prefix stripped) into destDir. */
+async function extractZipSkill(parsedZip, destDir) {
+  const { zip, prefix } = parsedZip;
+  const safeRoot = path.resolve(destDir);
+  for (const entry of zip.getEntries()) {
+    if (entry.isDirectory) continue;
+    let relativePath = entry.entryName.replace(/\\/g, '/');
+    if (prefix) {
+      if (!relativePath.startsWith(prefix)) continue;
+      relativePath = relativePath.slice(prefix.length);
+    }
+    if (!relativePath || isJunkSkillPath(relativePath)) continue;
+    const resolved = path.resolve(destDir, relativePath);
+    if (resolved !== safeRoot && !resolved.startsWith(safeRoot + path.sep)) continue;
+    await fs.mkdir(path.dirname(resolved), { recursive: true });
+    await fs.writeFile(resolved, entry.getData());
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Default skills: which bundled skills are linked into projects. See
 // utils/skillDefaults.js for how project overrides, global overrides and the
@@ -740,6 +777,171 @@ router.post('/import-from-local', async (req, res) => {
     res.json(result);
   } catch (error) {
     console.error('[skills] import-from-local error:', error);
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// POST /upload — import skills uploaded from the browser (zip packages or folders),
+// the drag-and-drop counterpart of /import-from-local. The request is multipart
+// with `files` (one or more) and a JSON `paths` array holding each file's
+// relative path so dragged folders keep their structure.
+router.post('/upload', async (req, res) => {
+  try {
+    const multer = (await import('multer')).default;
+    const upload = multer({
+      storage: multer.memoryStorage(),
+      limits: { fileSize: 50 * 1024 * 1024, files: 2000 },
+    });
+
+    upload.array('files', 2000)(req, res, async (err) => {
+      if (err) {
+        return res.status(400).json({ error: 'Failed to process uploaded files: ' + err.message });
+      }
+
+      const files = Array.isArray(req.files) ? req.files : [];
+      if (files.length === 0) {
+        return res.status(400).json({ error: 'No files provided.' });
+      }
+
+      let providedPaths = [];
+      try {
+        const parsed = JSON.parse(req.body?.paths || '[]');
+        if (Array.isArray(parsed)) providedPaths = parsed;
+      } catch {
+        // Fall back to the multipart file names below.
+      }
+
+      const entries = [];
+      for (let i = 0; i < files.length; i += 1) {
+        const file = files[i];
+        const normalized = sanitizeUploadPath(providedPaths[i] ?? file.originalname);
+        if (!normalized || isJunkSkillPath(normalized)) continue;
+        entries.push({ file, path: normalized });
+      }
+
+      if (entries.length === 0) {
+        return res.status(400).json({ error: 'No valid files provided.' });
+      }
+
+      const totalBytes = entries.reduce((sum, entry) => sum + entry.file.size, 0);
+      if (totalBytes > 200 * 1024 * 1024) {
+        return res.status(413).json({ error: 'Uploaded files are too large (max 200MB total).' });
+      }
+
+      const tempDirs = [];
+      try {
+        const errors = [];
+        const staged = []; // [{ name, sourcePath }]
+
+        const zipEntries = entries.filter(
+          (entry) => !entry.path.includes('/') && entry.path.toLowerCase().endsWith('.zip'),
+        );
+        const looseEntries = entries.filter((entry) => !zipEntries.includes(entry));
+
+        // 1. Top-level .zip files: each zip is one skill package.
+        for (const entry of zipEntries) {
+          let parsedZip;
+          try {
+            parsedZip = await validateZipBuffer(entry.file.buffer);
+          } catch (parseErr) {
+            errors.push(`${entry.file.originalname}: ${parseErr.message}`);
+            continue;
+          }
+          if (!parsedZip.valid) {
+            errors.push(`${entry.file.originalname}: ${parsedZip.error}`);
+            continue;
+          }
+          const name = safeDirName(parsedZip.skillName);
+          if (!name) {
+            errors.push(`${entry.file.originalname}: invalid skill name`);
+            continue;
+          }
+          const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'drclaw-skill-zip-'));
+          tempDirs.push(tmpDir);
+          await extractZipSkill(parsedZip, tmpDir);
+          staged.push({ name, sourcePath: tmpDir });
+        }
+
+        // 2. Folders: a dropped skill folder (contains SKILL.md), or a folder of
+        //    skill subfolders (each contains SKILL.md).
+        if (looseEntries.length > 0) {
+          const byPath = new Map(looseEntries.map((entry) => [entry.path, entry]));
+          const topLevel = new Map();
+          for (const entry of looseEntries) {
+            const segments = entry.path.split('/');
+            if (segments.length === 1) {
+              errors.push(`${entry.file.originalname}: file must be inside a skill folder`);
+              continue;
+            }
+            const top = segments[0];
+            if (!topLevel.has(top)) topLevel.set(top, []);
+            topLevel.get(top).push(entry.path);
+          }
+
+          const skillRoots = [];
+          for (const [top, paths] of topLevel.entries()) {
+            if (byPath.has(`${top}/SKILL.md`)) {
+              skillRoots.push(top);
+              continue;
+            }
+            const children = new Set();
+            for (const p of paths) {
+              const segments = p.split('/');
+              if (segments.length >= 3) children.add(segments[1]);
+            }
+            for (const child of children) {
+              if (byPath.has(`${top}/${child}/SKILL.md`)) {
+                skillRoots.push(`${top}/${child}`);
+              }
+            }
+          }
+
+          if (skillRoots.length === 0) {
+            errors.push('No skill found: folder must contain SKILL.md');
+          }
+
+          for (const root of skillRoots) {
+            const name = root.split('/').pop();
+            if (!isValidSkillName(name)) {
+              errors.push(`${root}: invalid skill name`);
+              continue;
+            }
+            const rootFiles = looseEntries.filter(
+              (entry) => entry.path.startsWith(`${root}/`),
+            );
+            const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'drclaw-skill-dir-'));
+            tempDirs.push(tmpDir);
+            const safeRoot = path.resolve(tmpDir);
+            for (const entry of rootFiles) {
+              const relativePath = entry.path.slice(root.length + 1);
+              if (!relativePath || isJunkSkillPath(relativePath)) continue;
+              const resolved = path.resolve(tmpDir, relativePath);
+              if (resolved !== safeRoot && !resolved.startsWith(safeRoot + path.sep)) continue;
+              await fs.mkdir(path.dirname(resolved), { recursive: true });
+              await fs.writeFile(resolved, entry.file.buffer);
+            }
+            staged.push({ name, sourcePath: tmpDir });
+          }
+        }
+
+        const result = await importIntoUserSkills(staged, async (_name, srcDir) => ({
+          ...(await tagsFromFrontmatter(srcDir)),
+          origin: 'local-import',
+        }));
+
+        res.json({
+          imported: result.imported,
+          skipped: result.skipped,
+          errors: [...errors, ...result.errors],
+        });
+      } finally {
+        for (const dir of tempDirs) {
+          await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+    });
+  } catch (error) {
+    console.error('[skills] upload error:', error);
     res.status(500).json({ error: error.message });
   }
 });

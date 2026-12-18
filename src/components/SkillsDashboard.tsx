@@ -1,10 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent } from 'react';
+import { useDropzone } from 'react-dropzone';
 import {
   Check,
   ChevronRight,
   Compass,
   Download,
   Edit3,
+  FileArchive,
   FolderTree,
   Layers,
   Loader2,
@@ -13,6 +16,7 @@ import {
   Search,
   Sparkles,
   Trash2,
+  UploadCloud,
   X,
   Copy,
   Package,
@@ -1194,13 +1198,10 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
   const [detectedGpuInfo, setDetectedGpuInfo] = useState<Record<string, string>>({});
   const [focusedSkill, setFocusedSkill] = useState<SkillExplorerItem | null>(null);
   const [showImportModal, setShowImportModal] = useState(false);
-  const [importPath, setImportPath] = useState('~/.claude/skills');
-  const [scanLoading, setScanLoading] = useState(false);
+  const [importFiles, setImportFiles] = useState<Array<{ file: File; path: string }>>([]);
   const [importLoading, setImportLoading] = useState(false);
-  const [scannedSkills, setScannedSkills] = useState<Array<{ name: string; hasSkillMd: boolean; alreadyImported: boolean }>>([]);
-  const [selectedSkills, setSelectedSkills] = useState<Set<string>>(new Set());
   const [importMessage, setImportMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
-  const [hasScanned, setHasScanned] = useState(false);
+  const importFolderInputRef = useRef<HTMLInputElement | null>(null);
   const [isEditing, setIsEditing] = useState(false);
   const [editContent, setEditContent] = useState('');
   const [editLoading, setEditLoading] = useState(false);
@@ -1385,54 +1386,88 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
     }
   }, [localeKey, text, text.fallbackDesc, text.fallbackNoSkillMd]);
 
-  const handleScanLocal = useCallback(async () => {
-    setScanLoading(true);
+  const normalizeImportPath = useCallback((file: File): string => {
+    const candidate = file as File & { path?: string; relativePath?: string; webkitRelativePath?: string };
+    const raw = candidate.path || candidate.webkitRelativePath || candidate.relativePath || file.name;
+    return raw.replace(/\\/g, '/').replace(/^(\.\/|\/)+/, '');
+  }, []);
+
+  const isJunkImportPath = useCallback((relativePath: string): boolean => {
+    if (relativePath.split('/').includes('__MACOSX')) return true;
+    const base = relativePath.split('/').pop() || '';
+    return base === '.DS_Store' || base === 'Thumbs.db';
+  }, []);
+
+  const acceptImportFiles = useCallback((incoming: File[]) => {
+    const entries = incoming
+      .map((file) => ({ file, path: normalizeImportPath(file) }))
+      .filter((entry) => entry.path && !isJunkImportPath(entry.path));
     setImportMessage(null);
-    setScannedSkills([]);
-    setSelectedSkills(new Set());
-    setHasScanned(false);
-
-    try {
-      const response = await api.scanLocalSkills(importPath);
-      if (!response.ok) {
-        const err = await response.json();
-        setImportMessage({ type: 'error', text: err.error || 'Scan failed' });
-        return;
-      }
-
-      const data = await response.json();
-      setScannedSkills(data.skills || []);
-      setHasScanned(true);
-
-      const nextSelected = new Set<string>();
-      for (const skill of data.skills || []) {
-        if (!skill.alreadyImported) {
-          nextSelected.add(skill.name);
-        }
-      }
-      setSelectedSkills(nextSelected);
-    } catch (err) {
-      setImportMessage({ type: 'error', text: err instanceof Error ? err.message : 'Scan failed' });
-    } finally {
-      setScanLoading(false);
+    if (entries.length === 0) {
+      setImportFiles([]);
+      setImportMessage({ type: 'error', text: text.importInvalid });
+      return;
     }
-  }, [importPath]);
+    setImportFiles(entries);
+  }, [isJunkImportPath, normalizeImportPath, text]);
 
-  const handleImportSelected = useCallback(async () => {
-    if (selectedSkills.size === 0) return;
+  const onDropImport = useCallback((accepted: File[]) => {
+    acceptImportFiles(accepted);
+  }, [acceptImportFiles]);
+
+  const {
+    getRootProps: getImportRootProps,
+    getInputProps: getImportInputProps,
+    isDragActive: isImportDragActive,
+  } = useDropzone({
+    onDrop: onDropImport,
+    multiple: true,
+  });
+
+  const importSummary = useMemo(() => {
+    const zips: Array<{ name: string; size: number }> = [];
+    const folders = new Map<string, number>();
+    for (const entry of importFiles) {
+      if (!entry.path.includes('/') && entry.path.toLowerCase().endsWith('.zip')) {
+        zips.push({ name: entry.file.name, size: entry.file.size });
+      } else {
+        const top = entry.path.split('/')[0];
+        folders.set(top, (folders.get(top) ?? 0) + 1);
+      }
+    }
+    return { zips, folders: Array.from(folders.entries()) };
+  }, [importFiles]);
+
+  const handleFolderInputChange = useCallback((event: ChangeEvent<HTMLInputElement>) => {
+    const list = event.target.files ? Array.from(event.target.files) : [];
+    if (list.length > 0) {
+      acceptImportFiles(list);
+    }
+    event.target.value = '';
+  }, [acceptImportFiles]);
+
+  const handleImportUpload = useCallback(async () => {
+    if (importFiles.length === 0) return;
 
     setImportLoading(true);
     setImportMessage(null);
 
     try {
-      const response = await api.importLocalSkills(importPath, Array.from(selectedSkills));
+      const formData = new FormData();
+      const paths: string[] = [];
+      for (const entry of importFiles) {
+        formData.append('files', entry.file, entry.file.name);
+        paths.push(entry.path);
+      }
+      formData.append('paths', JSON.stringify(paths));
+
+      const response = await api.uploadGlobalSkills(formData);
+      const data = await response.json().catch(() => ({}));
       if (!response.ok) {
-        const err = await response.json();
-        setImportMessage({ type: 'error', text: err.error || 'Import failed' });
+        setImportMessage({ type: 'error', text: data.error || 'Upload failed' });
         return;
       }
 
-      const data = await response.json();
       const messages: string[] = [];
       if (data.imported?.length > 0) {
         messages.push(text.importSuccess.replace('{{count}}', String(data.imported.length)));
@@ -1441,36 +1476,29 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
         messages.push(text.importSkipped.replace('{{count}}', String(data.skipped.length)));
       }
       if (data.errors?.length > 0) {
-        messages.push(`Errors: ${data.errors.join(', ')}`);
+        messages.push(data.errors.join('; '));
       }
 
       setImportMessage({
         type: data.errors?.length ? 'error' : 'success',
-        text: messages.join('. '),
+        text: messages.join('. ') || text.importNoChange,
       });
 
       if (data.imported?.length > 0) {
-        const rescan = await api.scanLocalSkills(importPath);
-        if (rescan.ok) {
-          const rescanData = await rescan.json();
-          setScannedSkills(rescanData.skills || []);
-          setSelectedSkills(new Set());
-        }
+        setImportFiles([]);
         await loadSkills();
       }
     } catch (err) {
-      setImportMessage({ type: 'error', text: err instanceof Error ? err.message : 'Import failed' });
+      setImportMessage({ type: 'error', text: err instanceof Error ? err.message : 'Upload failed' });
     } finally {
       setImportLoading(false);
     }
-  }, [importPath, loadSkills, selectedSkills, text.importSkipped, text.importSuccess]);
+  }, [importFiles, loadSkills, text]);
 
   const openImportModal = useCallback(() => {
     setShowImportModal(true);
-    setScannedSkills([]);
-    setSelectedSkills(new Set());
+    setImportFiles([]);
     setImportMessage(null);
-    setHasScanned(false);
   }, []);
 
   const handleStartEdit = useCallback(async () => {
@@ -2915,27 +2943,65 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
 
       {showImportModal && (
         <WorkbenchDialog title={text.importModalTitle} onClose={() => setShowImportModal(false)}>
-            <div className="mb-4">
-              <label htmlFor="skill-import-path" className="mb-1.5 block text-sm font-medium text-foreground">{text.pathLabel}</label>
-              <div className="flex gap-2">
-                <input
-                  type="text"
-                  id="skill-import-path"
-                  value={importPath}
-                  onChange={(e) => setImportPath(e.target.value)}
-                  className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground outline-none transition focus:ring-2 focus:ring-sky-300/70 dark:focus:ring-sky-700/70"
-                  placeholder="~/.claude/skills"
-                />
-                <button
-                  onClick={handleScanLocal}
-                  disabled={scanLoading || !importPath.trim()}
-                  className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {scanLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}
-                  {scanLoading ? text.scanning : text.scan}
-                </button>
-              </div>
+            <div
+              {...getImportRootProps()}
+              className={`mb-4 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-6 text-center transition-colors ${
+                isImportDragActive
+                  ? 'border-sky-400 bg-sky-50/60 dark:bg-sky-950/30'
+                  : 'border-border bg-muted/30 hover:border-sky-300 hover:bg-sky-50/30 dark:hover:bg-sky-950/20'
+              }`}
+            >
+              <input {...getImportInputProps()} />
+              <UploadCloud className="mb-2 h-8 w-8 text-muted-foreground" />
+              <p className="text-sm font-medium text-foreground">{text.importDropHint}</p>
+              <p className="mt-1 text-xs text-muted-foreground">{text.importDropSubHint}</p>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  importFolderInputRef.current?.click();
+                }}
+                className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                <FolderTree className="h-3.5 w-3.5" />
+                {text.chooseFolder}
+              </button>
+              <input
+                ref={importFolderInputRef}
+                type="file"
+                className="hidden"
+                multiple
+                {...({ webkitdirectory: '' } as Record<string, string>)}
+                onChange={handleFolderInputChange}
+              />
             </div>
+
+            {(importSummary.zips.length > 0 || importSummary.folders.length > 0) && (
+              <div className="mb-4 max-h-[28vh] overflow-auto rounded-lg border border-border/70">
+                {importSummary.zips.map((zip) => (
+                  <div
+                    key={`zip-${zip.name}`}
+                    className="flex items-center gap-2 border-b border-border/50 px-3 py-2 text-xs last:border-b-0"
+                  >
+                    <FileArchive className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{zip.name}</span>
+                    <span className="shrink-0 text-muted-foreground">{Math.max(1, Math.round(zip.size / 1024))} KB</span>
+                  </div>
+                ))}
+                {importSummary.folders.map(([folder, count]) => (
+                  <div
+                    key={`folder-${folder}`}
+                    className="flex items-center gap-2 border-b border-border/50 px-3 py-2 text-xs last:border-b-0"
+                  >
+                    <FolderTree className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{folder}</span>
+                    <span className="shrink-0 text-muted-foreground">
+                      {text.importFolderFiles.replace('{{count}}', String(count))}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
 
             {importMessage && (
               <div role={importMessage.type === 'error' ? 'alert' : 'status'} className={`mb-4 rounded-md border px-3 py-2 text-sm ${importMessage.type === 'success' ? 'border-green-300/60 bg-green-50 text-green-700 dark:bg-green-900/20 dark:text-green-300' : 'border-red-300/60 bg-red-50 text-red-700 dark:bg-red-900/20 dark:text-red-300'}`}>
@@ -2943,65 +3009,34 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
               </div>
             )}
 
-            {hasScanned && scannedSkills.length === 0 && (
-              <div className="mb-4 rounded-md border border-border bg-muted/30 px-3 py-3 text-sm text-muted-foreground">
-                {text.noSkillsFound}
-              </div>
-            )}
-
-            {scannedSkills.length > 0 && (
-              <div className="mb-4 max-h-[40vh] overflow-auto rounded-lg border border-border/70">
-                {scannedSkills.map((skill) => (
-                  <label
-                    key={skill.name}
-                    className={`flex items-center gap-3 border-b border-border/50 px-3 py-2.5 last:border-b-0 transition-colors ${skill.alreadyImported ? 'opacity-60' : 'cursor-pointer hover:bg-muted/50'}`}
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs text-muted-foreground">
+                {importFiles.length > 0 ? text.importSelectedCount.replace('{{count}}', String(importFiles.length)) : ''}
+              </span>
+              <div className="flex gap-2">
+                {importFiles.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setImportFiles([]);
+                      setImportMessage(null);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-muted"
                   >
-                    <input
-                      type="checkbox"
-                      checked={selectedSkills.has(skill.name)}
-                      disabled={skill.alreadyImported}
-                      onChange={(e) => {
-                        const next = new Set(selectedSkills);
-                        if (e.target.checked) {
-                          next.add(skill.name);
-                        } else {
-                          next.delete(skill.name);
-                        }
-                        setSelectedSkills(next);
-                      }}
-                      className="rounded border-border"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <span className="text-sm font-medium text-foreground">{skill.name}</span>
-                      <div className="mt-0.5 flex items-center gap-2">
-                        {skill.hasSkillMd && (
-                          <span className="text-xs text-muted-foreground">SKILL.md</span>
-                        )}
-                        {skill.alreadyImported && (
-                          <span className="inline-flex items-center gap-1 text-xs text-green-600 dark:text-green-400">
-                            <Check className="h-3 w-3" />
-                            {text.alreadyImported}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </label>
-                ))}
-              </div>
-            )}
-
-            {scannedSkills.length > 0 && (
-              <div className="flex justify-end">
+                    {text.clearSelection}
+                  </button>
+                )}
                 <button
-                  onClick={handleImportSelected}
-                  disabled={importLoading || selectedSkills.size === 0}
+                  type="button"
+                  onClick={handleImportUpload}
+                  disabled={importLoading || importFiles.length === 0}
                   className="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-sky-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {importLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
-                  {importLoading ? text.importing : `${text.importSelected} (${selectedSkills.size})`}
+                  {importLoading ? text.importing : text.importUpload}
                 </button>
               </div>
-            )}
+            </div>
         </WorkbenchDialog>
       )}
     </div>
