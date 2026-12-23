@@ -143,10 +143,16 @@ def request_articles(
         headers=headers,
         method="POST",
     )
+    # PubScholar is a domestic site and must go direct. urllib reads
+    # HTTP(S)_PROXY from the environment by default, and that proxy is meant
+    # only for overseas WebFetch/WebSearch traffic; routing this API through
+    # it gets the connection dropped remotely.
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}),
+        urllib.request.HTTPSHandler(context=build_ssl_context()),
+    )
     try:
-        with urllib.request.urlopen(
-            request, timeout=timeout, context=build_ssl_context()
-        ) as response:
+        with opener.open(request, timeout=timeout) as response:
             raw = response.read().decode("utf-8", "replace")
     except urllib.error.HTTPError as exc:
         if exc.code == 429:
