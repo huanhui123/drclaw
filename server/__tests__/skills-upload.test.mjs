@@ -75,6 +75,13 @@ describe('POST /api/skills/upload', () => {
     expect(result.body).toMatchObject({ imported: ['my-skill'], skipped: [], errors: [] });
     await access(path.join(userDir, 'my-skill', 'SKILL.md'));
     await access(path.join(userDir, 'my-skill', 'scripts', 'run.py'));
+
+    // The imported skill must appear in the defaults state so the UI can show its switch.
+    const defaults = await (await fetch(`${baseUrl}/defaults`)).json();
+    expect(defaults.skills.find((state) => state.name === 'my-skill')).toMatchObject({
+      enabled: true,
+      userSkill: true,
+    });
   });
 
   it('imports a dragged skill folder and skips names that already exist', async () => {

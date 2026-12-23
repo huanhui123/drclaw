@@ -1211,6 +1211,7 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
   const [defaultsProject, setDefaultsProject] = useState<string | null>(null);
   const [enabledFilter, setEnabledFilter] = useState<'all' | 'enabled' | 'disabled'>('all');
   const skillDefaults = useSkillDefaults(defaultsProject);
+  const reloadSkillDefaults = skillDefaults.reload;
   const skillDefaultsByName = useMemo(
     () => new Map((skillDefaults.data?.skills ?? []).map((state) => [state.name, state])),
     [skillDefaults.data],
@@ -1487,13 +1488,15 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
       if (data.imported?.length > 0) {
         setImportFiles([]);
         await loadSkills();
+        // Imported skills get a default-state entry only after the defaults reload.
+        await reloadSkillDefaults();
       }
     } catch (err) {
       setImportMessage({ type: 'error', text: err instanceof Error ? err.message : 'Upload failed' });
     } finally {
       setImportLoading(false);
     }
-  }, [importFiles, loadSkills, text]);
+  }, [importFiles, loadSkills, reloadSkillDefaults, text]);
 
   const openImportModal = useCallback(() => {
     setShowImportModal(true);
@@ -1564,6 +1567,7 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
         setEditContent('');
         setModalMessage({ type: 'success', text: text.skillDeleted.replace('{{name}}', focusedSkill.name) });
         await loadSkills();
+        await reloadSkillDefaults();
       } else {
         const err = await response.json();
         setModalMessage({ type: 'error', text: err.error || 'Delete failed' });
@@ -1573,7 +1577,7 @@ export default function SkillsDashboard({ onSendToChat, projects = [] }: SkillsD
     } finally {
       setDeleteLoading(false);
     }
-  }, [focusedSkill, loadSkills, text.confirmDeleteSkill, text.skillDeleted]);
+  }, [focusedSkill, loadSkills, reloadSkillDefaults, text.confirmDeleteSkill, text.skillDeleted]);
 
   const handleCopyToMine = useCallback(async () => {
     if (!focusedSkill) return;
