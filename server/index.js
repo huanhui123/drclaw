@@ -62,6 +62,8 @@ import commandsRoutes from './routes/commands.js';
 import claudeBtwRoutes from './routes/claude-btw.js';
 import btwRoutes from './routes/btw.js';
 import settingsRoutes from './routes/settings.js';
+import hiddifyRoutes from './routes/hiddify.js';
+import { initHiddify, shutdownHiddify } from './hiddify/manager.js';
 import agentRoutes from './routes/agent.js';
 import projectsRoutes, { WORKSPACES_ROOT, getWorkspacesRoot, validateWorkspacePath } from './routes/projects.js';
 import cliAuthRoutes from './routes/cli-auth.js';
@@ -77,7 +79,6 @@ import autoResearchRoutes from './routes/auto-research.js';
 import referencesRoutes from './routes/references.js';
 import quickQaRoutes from './routes/quick-qa.js';
 import { initializeDatabase, sessionDb, tagDb } from './database/db.js';
-import { initProxySettings } from './utils/proxyFetch.js';
 import { migrateUserSkillsOutOfBundle } from './utils/skillRoots.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 import { IS_PLATFORM } from './constants/config.js';
@@ -522,6 +523,7 @@ app.use('/api/claude', authenticateToken, claudeBtwRoutes);
 
 // Settings API Routes (protected)
 app.use('/api/settings', authenticateToken, settingsRoutes);
+app.use('/api/hiddify', authenticateToken, hiddifyRoutes);
 
 // CLI Authentication API Routes (protected)
 app.use('/api/cli', authenticateToken, cliAuthRoutes);
@@ -3199,8 +3201,9 @@ async function startServer() {
         // Initialize authentication database
         await initializeDatabase();
 
-        // Apply saved Settings → Hiddify proxy (falls back to HTTP(S)_PROXY env).
-        initProxySettings();
+        // Embedded Hiddify core: restores saved profiles and auto-connects if
+        // the user left it connected. Also clears legacy proxy env vars.
+        await initHiddify();
 
         // Move skills the user added to the bundled skills/ directory (which is
         // replaced on app updates) into the user skills directory.
@@ -3289,6 +3292,9 @@ function gracefulShutdown(signal) {
 
     // Backstop: force-exit if graceful close stalls. Unref'd so it can't keep us alive.
     setTimeout(() => process.exit(0), 3000).unref();
+
+    // Hiddify subprocess
+    shutdownHiddify();
 
     // Kill active PTY sessions.
     for (const session of ptySessionsMap.values()) {

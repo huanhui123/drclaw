@@ -10,6 +10,11 @@
 # Run:    docker compose up -d --build
 # ---------------------------------------------------------------------------
 
+# ---- Stage 0: official Hiddify core (static binary) ------------------------
+# Provides the proxy engine + Clash API behind Settings → Hiddify so the server
+# can connect to subscription profiles on its own (no host-side Hiddify/tunnel).
+FROM ghcr.io/hiddify/hiddify-core:latest AS hiddify-core
+
 # ---- Stage 1: production dependencies (native modules compile here) --------
 FROM node:22-bookworm-slim AS prod-deps
 WORKDIR /app
@@ -109,8 +114,9 @@ COPY --chown=node:node shared ./shared
 COPY --chown=node:node skills ./skills
 COPY --chown=node:node public ./public
 COPY --chown=node:node scripts ./scripts
+COPY --from=hiddify-core /hiddify/hiddify-core /usr/local/bin/hiddify-core
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
-RUN chmod +x /usr/local/bin/docker-entrypoint.sh
+RUN chmod +x /usr/local/bin/docker-entrypoint.sh /usr/local/bin/hiddify-core
 
 # Optional agent CLIs. The app also works without them (DeepSeek / OpenRouter /
 # local models), but Claude Code, Gemini CLI and Codex shells need a binary.

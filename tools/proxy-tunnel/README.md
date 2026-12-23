@@ -1,7 +1,11 @@
 # 代理隧道（本机给服务器供网）
 
+> **此工具已被内置 Hiddify 取代。** 现在镜像内置了官方 `hiddify-core`，在应用里
+> 打开 **设置 → Hiddify**，粘贴订阅或上传配置后点「连接」，由服务器自己直连代理节点，
+> 不再需要本机 Hiddify、SSH 隧道和 socat。本目录仅留给旧镜像用户应急使用。
+
 服务器在国内直连不了 arXiv、Semantic Scholar、DuckDuckGo 这些站点，Auto Research
-和 WebFetch 就会一直报 `fetch failed`。这个小工具把**你本机的代理**通过 SSH 反向
+和 WebFetch 就会一直报 `fetch failed`。旧版本（不含内置 Hiddify 内核）可以用这个小工具把**你本机的代理**通过 SSH 反向
 隧道借给服务器用。
 
 ```
@@ -80,18 +84,17 @@ systemctl daemon-reload
 systemctl enable --now drclaw-proxy-bridge
 ```
 
-## 在应用里启用代理
+## 旧版本怎么接入（仅 2026-12 之前不含内置 Hiddify 的镜像）
 
-不需要给容器传环境变量：打开应用的 **设置 → Hiddify**，开启开关并填写：
+旧镜像不认「设置 → Hiddify」面板，只能在容器上临时用环境变量：
 
+```bash
+# docker compose 的 environment 里，或 docker run 时
+-e HTTPS_PROXY=http://172.17.0.1:7890
+-e HTTP_PROXY=http://172.17.0.1:7890
 ```
-http://172.17.0.1:7890
-```
 
-保存后立即生效（WebFetch / WebSearch 及联网工具走代理，模型调用和国内站点仍直连），无需重启容器。设置会保存在数据库，重建容器后依然保留。
-
-> 需要 2026-12 之后含「设置 → Hiddify」页面的镜像版本。旧版本可在容器上临时用
-> `-e HTTPS_PROXY=...` 环境变量，但该方式已被设置页取代。
+新镜像已经废弃这种方式，改用内置 hiddify-core 内核。
 
 ## 常见问题
 
@@ -99,9 +102,8 @@ http://172.17.0.1:7890
 多半是没配免密登录，ssh 在 BatchMode 下直接失败。点「配置免密登录」走一遍。
 
 **服务器上 curl 通了，容器里还是 fetch failed**
-- 检查 socat 是否在跑：`ss -lntp | grep 7890`，应看到 `172.17.0.1:7890`
-- 打开「设置 → Hiddify」，确认已开启且地址为 `http://172.17.0.1:7890`，可点「测试连接」
-- 保存后无需重启容器，设置会立即生效
+- 先确认镜像是否含内置 Hiddify（设置 → Hiddify 页）：有的话直接用该页「粘贴链接 / 上传文件」添加配置并连接，不再需要本隧道
+- 旧镜像排查：检查 socat 是否在跑（`ss -lntp | grep 7890`）、容器环境变量是否注入、重启容器后是否生效
 
 **速度慢**
 请求要绕一圈：服务器 → 你家宽上行 → 境外。上行带宽小的时候抓大文件会比较慢。

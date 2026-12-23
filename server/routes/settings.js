@@ -1,10 +1,5 @@
 import express from 'express';
 import { apiKeysDb, appSettingsDb, credentialsDb } from '../database/db.js';
-import {
-  getProxySettings,
-  updateProxySettings,
-  testProxyConnection,
-} from '../utils/proxyFetch.js';
 
 const router = express.Router();
 const AUTO_RESEARCH_SENDER_EMAIL_KEY = 'auto_research_sender_email';
@@ -242,44 +237,6 @@ router.put('/auto-research-resend-key', async (req, res) => {
   } catch (error) {
     console.error('Error saving Auto Research Resend key:', error);
     res.status(500).json({ error: 'Failed to save Auto Research Resend key' });
-  }
-});
-
-// ===============================
-// Hiddify (outbound proxy) settings
-// ===============================
-
-router.get('/hiddify', async (req, res) => {
-  try {
-    res.json({ proxy: getProxySettings() });
-  } catch (error) {
-    console.error('Error reading Hiddify proxy settings:', error);
-    res.status(500).json({ error: 'Failed to read proxy settings' });
-  }
-});
-
-router.put('/hiddify', async (req, res) => {
-  try {
-    const enabled = Boolean(req.body?.enabled);
-    const url = typeof req.body?.url === 'string' ? req.body.url : '';
-    if (enabled && !url.trim()) {
-      return res.status(400).json({ error: 'Proxy URL is required when enabled' });
-    }
-    const proxy = updateProxySettings({ enabled, url });
-    res.json({ success: true, proxy });
-  } catch (error) {
-    console.error('Error saving Hiddify proxy settings:', error);
-    res.status(400).json({ error: error.message || 'Failed to save proxy settings' });
-  }
-});
-
-router.post('/hiddify/test', async (req, res) => {
-  try {
-    const url = typeof req.body?.url === 'string' ? req.body.url : '';
-    const result = await testProxyConnection(url);
-    res.json(result);
-  } catch (error) {
-    res.status(400).json({ error: error.message || 'Failed to test proxy' });
   }
 });
 
