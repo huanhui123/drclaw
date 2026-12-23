@@ -498,6 +498,40 @@ async function appendSession(sessionId, entry) {
   );
 }
 
+// An aborted run can persist an assistant message with tool_calls while its
+// tool results were never written. Replaying that history makes the API reject
+// every later turn ("tool_calls must be followed by tool messages"), so drop
+// any dangling call group (and orphan tool messages) before sending.
+function sanitizeHistory(msgs) {
+  const out = [];
+  let i = 0;
+  while (i < msgs.length) {
+    const m = msgs[i];
+    if (m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.length > 0) {
+      const ids = m.tool_calls.map((tc) => tc.id);
+      const got = new Set();
+      let j = i + 1;
+      while (j < msgs.length && msgs[j].role === 'tool') {
+        got.add(msgs[j].tool_call_id);
+        j++;
+      }
+      if (ids.every((id) => got.has(id))) {
+        for (let k = i; k < j; k++) out.push(msgs[k]);
+      }
+      i = j;
+      continue;
+    }
+    if (m.role === 'tool') {
+      // Orphan tool result with no parent assistant tool_calls.
+      i++;
+      continue;
+    }
+    out.push(m);
+    i++;
+  }
+  return out;
+}
+
 async function loadHistory(sessionId) {
   if (!sessionId) return [];
   try {
@@ -519,7 +553,7 @@ async function loadHistory(sessionId) {
         msgs.push({ role: 'tool', tool_call_id: e.tool_call_id, content: e.content });
       }
     }
-    return msgs;
+    return sanitizeHistory(msgs);
   } catch {
     return [];
   }
