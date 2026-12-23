@@ -80,21 +80,18 @@ systemctl daemon-reload
 systemctl enable --now drclaw-proxy-bridge
 ```
 
-## 容器启动参数
+## 在应用里启用代理
 
-重建容器时加上代理环境变量（只影响 WebFetch / WebSearch，模型调用仍直连）：
+不需要给容器传环境变量：打开应用的 **设置 → Hiddify**，开启开关并填写：
 
-```bash
-docker run -d --name dr-claw --restart unless-stopped -p 3002:3001 \
-  -e DEEPSEEK_API_KEY=sk-你的key \
-  -e HTTPS_PROXY=http://172.17.0.1:7890 \
-  -v drclaw-data:/data \
-  -v /srv/dr-claw/workspaces:/workspaces \
-  dr-claw:1.3.3
+```
+http://172.17.0.1:7890
 ```
 
-> 只有 1.3.3 及以后版本的镜像内置了代理支持。旧版本即使设了 `HTTPS_PROXY` 也
-> 不会生效，因为 Node 内置的 `fetch` 不读取该变量。
+保存后立即生效（WebFetch / WebSearch 及联网工具走代理，模型调用和国内站点仍直连），无需重启容器。设置会保存在数据库，重建容器后依然保留。
+
+> 需要 2026-12 之后含「设置 → Hiddify」页面的镜像版本。旧版本可在容器上临时用
+> `-e HTTPS_PROXY=...` 环境变量，但该方式已被设置页取代。
 
 ## 常见问题
 
@@ -103,8 +100,8 @@ docker run -d --name dr-claw --restart unless-stopped -p 3002:3001 \
 
 **服务器上 curl 通了，容器里还是 fetch failed**
 - 检查 socat 是否在跑：`ss -lntp | grep 7890`，应看到 `172.17.0.1:7890`
-- 检查容器环境变量：`docker exec dr-claw env | grep -i proxy`
-- 容器需要重启才会读到新的环境变量
+- 打开「设置 → Hiddify」，确认已开启且地址为 `http://172.17.0.1:7890`，可点「测试连接」
+- 保存后无需重启容器，设置会立即生效
 
 **速度慢**
 请求要绕一圈：服务器 → 你家宽上行 → 境外。上行带宽小的时候抓大文件会比较慢。

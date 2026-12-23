@@ -16,6 +16,7 @@ import { writeCliAvailability } from '../utils/cliAvailability';
 import AgentListItem from './settings/AgentListItem';
 import AccountContent from './settings/AccountContent';
 import EmailSettingsContent from './settings/EmailSettingsContent';
+import HiddifySettingsContent from './settings/HiddifySettingsContent';
 import PermissionsContent from './settings/PermissionsContent';
 import McpServersContent from './settings/McpServersContent';
 import McpServerForm, { withMcpTextDrafts, parseMcpTextDrafts } from './settings/McpServerForm';
@@ -24,7 +25,7 @@ import MemoryContent from './settings/MemoryContent';
 import AppearanceContent from './settings/AppearanceContent';
 import { SettingsDraftProvider, useSettingsDraft, useSettingsNavigation } from './settings/SettingsDraftGuard';
 
-const VALID_SETTINGS_TABS = new Set(['agents', 'email', 'appearance', 'git', 'api']);
+const VALID_SETTINGS_TABS = new Set(['agents', 'email', 'appearance', 'git', 'api', 'hiddify']);
 
 function readStoredSettings(key) {
   try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch { return null; }
@@ -1251,6 +1252,18 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
                 <Key className="w-4 h-4 inline mr-2" />
                 {t('mainTabs.apiTokens')}
               </button>
+              <button
+                role="tab" aria-selected={activeTab === 'hiddify'}
+                onClick={() => { if (activeTab !== 'hiddify') requestNavigation(() => setActiveTab('hiddify')); }}
+                className={`shrink-0 whitespace-nowrap px-4 py-3 text-sm font-medium border-b-2 transition-colors ${
+                  activeTab === 'hiddify'
+                    ? 'border-foreground text-foreground'
+                    : 'border-transparent text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                <Globe className="w-4 h-4 inline mr-2" />
+                {t('mainTabs.hiddify')}
+              </button>
             </div>
           </div>
 
@@ -1259,6 +1272,7 @@ function SettingsContent({ isOpen, onClose, projects = [], initialTab = 'agents'
             {activeTab === 'appearance' && <AppearanceContent values={{ dark: isDarkMode, telemetry: telemetryEnabled, sort: projectSortOrder, editorDark: codeEditorTheme === 'dark', wordWrap: codeEditorWordWrap, showMinimap: codeEditorShowMinimap, lineNumbers: codeEditorLineNumbers, fontSize: codeEditorFontSize }} actions={{ dark: toggleDarkMode, telemetry: setTelemetryEnabledState, sort: setProjectSortOrder, editorDark: value => setCodeEditorTheme(value ? 'dark' : 'light'), wordWrap: setCodeEditorWordWrap, showMinimap: setCodeEditorShowMinimap, lineNumbers: setCodeEditorLineNumbers, fontSize: setCodeEditorFontSize }} />}
 
             {activeTab === 'email' && <EmailSettingsContent />}
+            {activeTab === 'hiddify' && <HiddifySettingsContent />}
             {activeTab === 'git' && <GitSettings />}
 
             {/* Agents Tab */}

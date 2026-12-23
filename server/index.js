@@ -77,6 +77,7 @@ import autoResearchRoutes from './routes/auto-research.js';
 import referencesRoutes from './routes/references.js';
 import quickQaRoutes from './routes/quick-qa.js';
 import { initializeDatabase, sessionDb, tagDb } from './database/db.js';
+import { initProxySettings } from './utils/proxyFetch.js';
 import { migrateUserSkillsOutOfBundle } from './utils/skillRoots.js';
 import { validateApiKey, authenticateToken, authenticateWebSocket } from './middleware/auth.js';
 import { IS_PLATFORM } from './constants/config.js';
@@ -3197,6 +3198,9 @@ async function startServer() {
     try {
         // Initialize authentication database
         await initializeDatabase();
+
+        // Apply saved Settings → Hiddify proxy (falls back to HTTP(S)_PROXY env).
+        initProxySettings();
 
         // Move skills the user added to the bundled skills/ directory (which is
         // replaced on app updates) into the user skills directory.

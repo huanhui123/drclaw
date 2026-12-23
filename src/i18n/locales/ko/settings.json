@@ -90,7 +90,8 @@
     "appearance": "외관",
     "git": "Git",
     "apiTokens": "API & 토큰",
-    "tasks": "작업"
+    "tasks": "작업",
+    "hiddify": "Hiddify"
   },
   "appearanceSettings": {
     "darkMode": {
@@ -560,6 +561,23 @@
       "help": "Resend를 통해 자동 연구 알림을 보냅니다.",
       "save": "전송 키 저장"
     }
+  },
+  "hiddifySettings": {
+    "title": "Hiddify 프록시",
+    "description": "웹 페이지 가져오기, 웹 검색 및 외부 API에 사용할 아웃바운드 HTTP 프록시를 설정합니다. 저장 즉시 적용되며 컨테이너 재시작이 필요 없습니다.",
+    "enableLabel": "활성화하면 WebFetch / WebSearch 등 외부 연결이 이 프록시를 사용합니다.",
+    "enabled": "사용 중",
+    "disabled": "사용 안 함",
+    "urlLabel": "프록시 주소",
+    "urlPlaceholder": "http://172.17.0.1:7890",
+    "urlHelp": "컨테이너에서 접근 가능한 HTTP 프록시 주소 (http:// 또는 https:// 만 지원, socks5:// 미지원). SSH 터널로 Hiddify를 전달하는 경우 보통 http://172.17.0.1:7890 입니다.",
+    "envNote": "현재 적용된 값은 컨테이너 환경 변수의 이전 프록시 설정입니다. 여기서 저장하면 이 설정이 우선합니다.",
+    "disabledNote": "비활성화하면 외부 웹 가져오기, 검색 및 문헌 API가 직접 연결되며 대개 실패합니다.",
+    "save": "프록시 설정 저장",
+    "test": "연결 테스트",
+    "testing": "연결 테스트 중…",
+    "testSuccess": "프록시 사용 가능 (HTTP {{status}})",
+    "testFailed": "프록시 연결 실패"
   },
   "memorySettings": {
     "title": "메모리",
