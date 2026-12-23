@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../../utils/api';
 import type { NewsItem } from './NewsItemCard';
 
-export type NewsSourceKey = 'arxiv' | 'huggingface' | 'x' | 'xiaohongshu' | 'github' | 'wechat';
+export type NewsSourceKey = 'arxiv' | 'pubscholar' | 'huggingface' | 'x' | 'xiaohongshu' | 'github' | 'wechat';
 
 export type SourceInfo = {
   key: NewsSourceKey;
@@ -33,7 +33,7 @@ export type ResearchDomain = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type SourceConfig = Record<string, any>;
 
-const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
+const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'pubscholar', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
 
 export function useNewsDashboardData() {
   const { t } = useTranslation('news');

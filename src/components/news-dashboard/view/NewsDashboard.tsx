@@ -8,10 +8,11 @@ import UnifiedFeed from './UnifiedFeed';
 import { useNewsDashboardData } from './useNewsDashboardData';
 import type { NewsSourceKey } from './useNewsDashboardData';
 
-const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
+const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'pubscholar', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
 
 const SOURCE_LABEL_KEYS: Record<NewsSourceKey, string> = {
   arxiv: 'sources.arxiv',
+  pubscholar: 'sources.pubscholar',
   huggingface: 'sources.huggingface',
   github: 'sources.github',
   wechat: 'sources.wechatShort',
@@ -86,6 +87,8 @@ export default function NewsDashboard() {
           <span className="inline-flex flex-wrap items-center justify-center gap-1.5">
             {t('footer.poweredBy')}
             <a href="https://arxiv.org" target="_blank" rel="noopener noreferrer" className="font-medium text-muted-foreground/80 hover:text-foreground transition-colors">arXiv</a>
+            <span>&middot;</span>
+            <a href="https://pubscholar.cn" target="_blank" rel="noopener noreferrer" className="font-medium text-muted-foreground/80 hover:text-foreground transition-colors">PubScholar</a>
             <span>&middot;</span>
             <a href="https://huggingface.co" target="_blank" rel="noopener noreferrer" className="font-medium text-muted-foreground/80 hover:text-foreground transition-colors">HuggingFace</a>
             <span>&middot;</span>

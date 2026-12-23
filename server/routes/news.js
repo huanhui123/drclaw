@@ -291,6 +291,33 @@ const SOURCE_REGISTRY = {
     },
     requiresCredentials: false,
   },
+  pubscholar: {
+    label: 'PubScholar',
+    script: 'research-news/search_pubscholar.py',
+    configFile: 'news-config-pubscholar.json',
+    resultsFile: 'news-results-pubscholar.json',
+    defaultConfig: {
+      research_domains: {
+        'Large Language Models': {
+          keywords: ['大模型', 'LLM', '机器学习'],
+          arxiv_categories: [],
+          priority: 5,
+        },
+        'Artificial Intelligence': {
+          keywords: ['人工智能'],
+          arxiv_categories: [],
+          priority: 4,
+        },
+      },
+      top_n: 10,
+      max_queries: 4,
+      max_pages: 1,
+      page_size: 20,
+      // PubScholar's public API is aggressively rate-limited; space requests out.
+      request_delay_seconds: 1.5,
+    },
+    requiresCredentials: false,
+  },
   huggingface: {
     label: 'HuggingFace',
     script: 'research-news/search_huggingface.py',

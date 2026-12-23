@@ -10,6 +10,7 @@ import type { NewsSourceKey, SourceInfo } from './useNewsDashboardData';
 
 const SOURCE_LABEL_KEYS: Record<NewsSourceKey, string> = {
   arxiv: 'sources.arxiv',
+  pubscholar: 'sources.pubscholar',
   huggingface: 'sources.huggingface',
   github: 'sources.github',
   wechat: 'sources.wechat',
@@ -17,7 +18,7 @@ const SOURCE_LABEL_KEYS: Record<NewsSourceKey, string> = {
   xiaohongshu: 'sources.xiaohongshu',
 };
 
-const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
+const ALL_SOURCES: NewsSourceKey[] = ['arxiv', 'pubscholar', 'huggingface', 'github', 'wechat', 'x', 'xiaohongshu'];
 
 export default function SourceFilterBar({
   activeSource,

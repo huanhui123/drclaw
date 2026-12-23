@@ -2,7 +2,7 @@
   "hero": {
     "badge": "Research News",
     "title": "Research Feed",
-    "description": "Discover the latest from arXiv, HuggingFace, GitHub, WeChat 公众号, X, and Xiaohongshu — automatically scored by relevance, recency, popularity, and quality."
+    "description": "Discover the latest from arXiv, PubScholar, HuggingFace, GitHub, WeChat 公众号, X, and Xiaohongshu — automatically scored by relevance, recency, popularity, and quality."
   },
   "sources": {
     "arxiv": "arXiv",
@@ -15,7 +15,9 @@
     "wechatFeed": "WeChat 公众号 Articles",
     "x": "X",
     "xiaohongshu": "Xiaohongshu",
-    "xiaohongshuShort": "XHS"
+    "xiaohongshuShort": "XHS",
+    "pubscholar": "PubScholar",
+    "pubscholarFeed": "PubScholar Papers"
   },
   "actions": {
     "settings": "Settings",
@@ -112,6 +114,15 @@
         "Click \"Start Search\" to fetch the latest posts"
       ],
       "note": "If you haven't installed xiaohongshu-cli yet, run: uv tool install xiaohongshu-cli"
+    },
+    "pubscholar": {
+      "steps": [
+        "Open Settings to configure research domains and keywords (Chinese or English; PubScholar searches by keyword)",
+        "PubScholar (CAS open academic platform) indexes journal articles, theses and conference papers; results are sorted by publication date",
+        "The public API is rate-limited; each search queries up to 4 keywords sequentially, so avoid clicking repeatedly",
+        "Click \"Start Search\" to fetch the latest papers"
+      ],
+      "note": "Data from the Chinese Academy of Sciences PubScholar platform (pubscholar.cn). Rate-limited; if you hit a limit, try again later."
     }
   },
   "footer": {
@@ -191,7 +202,10 @@
     "keywords": "Keywords",
     "addPlaceholder": "Add...",
     "arxivCategories": "arXiv Categories",
-    "credentialRequired": "Credential required"
+    "credentialRequired": "Credential required",
+    "pubscholarTitle": "PubScholar Settings",
+    "pubscholarAboutTitle": "About PubScholar",
+    "pubscholarAboutDescription": "Fetches recent papers from the Chinese Academy of Sciences PubScholar platform by publication date. The public API is aggressively rate-limited; each search queries a few keywords sequentially, so avoid repeated runs."
   },
   "errors": {
     "load": "Could not load the research feed. Try again.",

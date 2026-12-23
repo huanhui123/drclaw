@@ -2,6 +2,7 @@ import type { NewsSourceKey } from './useNewsDashboardData';
 
 const SOURCE_ICONS: Record<NewsSourceKey, { light: string; dark?: string }> = {
   arxiv: { light: '/icons/news/arxiv.svg' },
+  pubscholar: { light: '/icons/news/pubscholar.svg' },
   huggingface: { light: '/icons/news/huggingface.svg' },
   github: { light: '/icons/news/github.svg', dark: '/icons/news/github-white.svg' },
   wechat: { light: '/icons/news/wechat.svg' },

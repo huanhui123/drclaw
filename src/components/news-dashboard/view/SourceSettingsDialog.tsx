@@ -28,6 +28,7 @@ const ARXIV_CATEGORIES = [
 
 const SOURCE_TITLE_KEYS: Record<NewsSourceKey, string> = {
   arxiv: 'settings.arxivTitle',
+  pubscholar: 'settings.pubscholarTitle',
   huggingface: 'settings.huggingfaceTitle',
   github: 'settings.githubTitle',
   wechat: 'settings.wechatTitle',
@@ -594,6 +595,13 @@ export default function SourceSettingsDialog({
               placeholder="hf_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
               envVarLabel="HF_TOKEN"
             />
+          </div>
+        )}
+
+        {sourceKey === 'pubscholar' && (
+          <div className="rounded-lg border border-border/50 bg-background/60 p-4 space-y-2">
+            <h4 className="text-sm font-semibold text-foreground">{t('settings.pubscholarAboutTitle')}</h4>
+            <p className="text-xs text-muted-foreground">{t('settings.pubscholarAboutDescription')}</p>
           </div>
         )}
 

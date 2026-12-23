@@ -172,6 +172,7 @@ export default function NewsItemCard({ item, index, sourceKey }: { item: NewsIte
   const pdfUrl = item.pdf_link || (sourceKey === 'arxiv' ? `https://arxiv.org/pdf/${arxivId}` : null);
 
   const sourceBadgeLabel = sourceKey === 'arxiv' ? 'arXiv'
+    : sourceKey === 'pubscholar' ? 'PubScholar'
     : sourceKey === 'huggingface' ? 'HF'
     : sourceKey === 'github' ? 'GitHub'
     : sourceKey === 'wechat' ? '公众号'

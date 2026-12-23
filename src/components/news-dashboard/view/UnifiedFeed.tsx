@@ -15,6 +15,7 @@ import type { NewsSourceKey, SearchResults } from './useNewsDashboardData';
 
 const SOURCE_LABEL_KEYS: Record<NewsSourceKey, string> = {
   arxiv: 'sources.arxiv',
+  pubscholar: 'sources.pubscholarFeed',
   huggingface: 'sources.huggingfaceFeed',
   github: 'sources.githubFeed',
   wechat: 'sources.wechatFeed',
@@ -24,6 +25,7 @@ const SOURCE_LABEL_KEYS: Record<NewsSourceKey, string> = {
 
 const SOURCE_BORDER_COLORS: Record<NewsSourceKey, string> = {
   arxiv: 'border-border',
+  pubscholar: 'border-border',
   huggingface: 'border-border',
   github: 'border-border',
   wechat: 'border-border',
@@ -33,6 +35,7 @@ const SOURCE_BORDER_COLORS: Record<NewsSourceKey, string> = {
 
 const SOURCE_HEADER_COLORS: Record<NewsSourceKey, string> = {
   arxiv: 'text-foreground',
+  pubscholar: 'text-foreground',
   huggingface: 'text-foreground',
   github: 'text-foreground',
   wechat: 'text-foreground',
@@ -42,6 +45,7 @@ const SOURCE_HEADER_COLORS: Record<NewsSourceKey, string> = {
 
 const SOURCE_BADGE_COLORS: Record<NewsSourceKey, string> = {
   arxiv: 'text-muted-foreground',
+  pubscholar: 'text-muted-foreground',
   huggingface: 'text-muted-foreground',
   github: 'text-muted-foreground',
   wechat: 'text-muted-foreground',

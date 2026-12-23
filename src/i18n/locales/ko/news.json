@@ -2,7 +2,7 @@
   "hero": {
     "badge": "Research News",
     "title": "Research Feed",
-    "description": "Discover the latest from arXiv, HuggingFace, GitHub, WeChat 公众号, X, and Xiaohongshu — automatically scored by relevance, recency, popularity, and quality."
+    "description": "Discover the latest from arXiv, PubScholar, HuggingFace, GitHub, WeChat 公众号, X, and Xiaohongshu — automatically scored by relevance, recency, popularity, and quality."
   },
   "sources": {
     "arxiv": "arXiv",
@@ -15,7 +15,9 @@
     "wechatFeed": "위챗 公众号 글",
     "x": "X",
     "xiaohongshu": "Xiaohongshu",
-    "xiaohongshuShort": "XHS"
+    "xiaohongshuShort": "XHS",
+    "pubscholar": "PubScholar",
+    "pubscholarFeed": "PubScholar 논문"
   },
   "actions": {
     "settings": "Settings",
@@ -112,6 +114,15 @@
         "\"검색 시작\"을 눌러 최신 게시물을 가져오세요"
       ],
       "note": "If you haven't installed xiaohongshu-cli yet, run: uv tool install xiaohongshu-cli"
+    },
+    "pubscholar": {
+      "steps": [
+        "설정에서 연구 도메인과 키워드를 구성하세요 (중국어/영어 모두 가능, PubScholar는 키워드로 검색)",
+        "PubScholar(중국과학원 공익 학술 플랫폼)는 학술지 논문, 학위논문, 회의 논문을 수록하며 게재일 기준 최신순으로 가져옵니다",
+        "공개 API는 호출 빈도 제한이 있어 검색 시 최대 4개 키워드를 순차적으로 조회합니다. 반복 클릭하지 마세요",
+        "\"검색 시작\"을 눌러 최신 논문을 가져오세요"
+      ],
+      "note": "데이터 출처: 중국과학원 PubScholar 공익 학술 플랫폼(pubscholar.cn). 호출 제한이 있으니 제한 시 잠시 후 다시 시도하세요."
     }
   },
   "footer": {
@@ -191,7 +202,10 @@
     "keywords": "키워드",
     "addPlaceholder": "추가...",
     "arxivCategories": "arXiv 카테고리",
-    "credentialRequired": "자격 증명 필요"
+    "credentialRequired": "자격 증명 필요",
+    "pubscholarTitle": "PubScholar 설정",
+    "pubscholarAboutTitle": "PubScholar 소개",
+    "pubscholarAboutDescription": "중국과학원 PubScholar 공익 학술 플랫폼에서 게재일 기준 최신 논문을 가져옵니다. 공개 API는 호출 빈도 제한이 엄격하므로 검색 시 몇 개의 키워드를 순차적으로 조회합니다."
   },
   "errors": {
     "load": "연구 피드를 불러오지 못했습니다. 다시 시도하세요.",

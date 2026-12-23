@@ -2,7 +2,7 @@
   "hero": {
     "badge": "研究资讯",
     "title": "研究动态",
-    "description": "发现来自 arXiv、HuggingFace、GitHub、微信公众号、X 和小红书的最新内容 — 自动按相关性、时效性、热度和质量评分。"
+    "description": "发现来自 arXiv、PubScholar、HuggingFace、GitHub、微信公众号、X 和小红书的最新内容 — 自动按相关性、时效性、热度和质量评分。"
   },
   "sources": {
     "arxiv": "arXiv",
@@ -15,7 +15,9 @@
     "wechatFeed": "微信公众号文章",
     "x": "X",
     "xiaohongshu": "小红书",
-    "xiaohongshuShort": "小红书"
+    "xiaohongshuShort": "小红书",
+    "pubscholar": "PubScholar",
+    "pubscholarFeed": "PubScholar 学术文献"
   },
   "actions": {
     "settings": "设置",
@@ -112,6 +114,15 @@
         "点击「开始搜索」获取最新帖子"
       ],
       "note": "如尚未安装 xiaohongshu-cli，请运行：uv tool install xiaohongshu-cli"
+    },
+    "pubscholar": {
+      "steps": [
+        "在「设置」中配置研究领域与关键词（中文、英文均可，PubScholar 按关键词检索）",
+        "PubScholar 公益学术平台收录期刊论文、学位论文、会议论文等，按发布日期倒序获取最新文献",
+        "接口有访问频率限制，每次搜索会依次请求前 4 个关键词，请勿频繁点击",
+        "点击「开始搜索」获取最新文献"
+      ],
+      "note": "数据来自中国科学院 PubScholar 公益学术平台（pubscholar.cn），受访问频率限制；如提示限流请稍后重试。"
     }
   },
   "footer": {
@@ -191,7 +202,10 @@
     "keywords": "关键词",
     "addPlaceholder": "添加...",
     "arxivCategories": "arXiv 分类",
-    "credentialRequired": "需要凭证"
+    "credentialRequired": "需要凭证",
+    "pubscholarTitle": "PubScholar 设置",
+    "pubscholarAboutTitle": "关于 PubScholar",
+    "pubscholarAboutDescription": "通过中国科学院 PubScholar 公益学术平台的文献接口按日期获取最新论文。接口有访问频率限制，每次搜索会依次请求数个关键词，请勿频繁点击。"
   },
   "errors": {
     "load": "无法加载研究资讯，请重试。",
