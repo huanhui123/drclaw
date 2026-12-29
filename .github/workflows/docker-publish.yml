@@ -70,7 +70,11 @@ jobs:
         uses: docker/build-push-action@v6
         with:
           context: .
-          platforms: "${{ inputs.platforms || 'linux/amd64,linux/arm64' }}"
+          # linux/amd64 only by default: the TeX Live install is heavy and the
+          # arm64 build runs under QEMU emulation (pass inputs.platforms to
+          # build both when actually needed). deb.debian.org is fastest from
+          # GitHub runners; local builds still default to the Aliyun mirror.
+          platforms: "${{ inputs.platforms || 'linux/amd64' }}"
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -79,6 +83,7 @@ jobs:
           cache-to: type=gha,mode=max
           build-args: |
             INSTALL_AGENT_CLIS=false
+            APT_MIRROR=deb.debian.org
 
       - name: Summary
         run: |

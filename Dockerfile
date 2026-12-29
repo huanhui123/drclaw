@@ -85,7 +85,9 @@ FROM node:22-bookworm-slim AS runtime
 
 # tini reaps terminal child processes, gosu drops privileges after the
 # entrypoint fixes mount ownership, python3 backs the optional research
-# tooling (news feeds, MCP bridges).
+# tooling (news feeds, MCP bridges). TeX Live lets the paper-writing skills
+# compile .tex/.bib into PDF inside the container (elsarticle/highlights via
+# texlive-publishers; xelatex + ctex for Chinese papers).
 ARG APT_MIRROR=mirrors.aliyun.com
 RUN APT_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=120 -o Acquire::https::Timeout=120 -o Acquire::http::Pipeline-Depth=0" \
  && sed -i "s|http://deb.debian.org|https://${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
@@ -94,6 +96,10 @@ RUN APT_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=120 -o Acquire::h
  && apt-get $APT_OPTS update \
  && DEBIAN_FRONTEND=noninteractive apt-get $APT_OPTS install -y --no-install-recommends \
       tini gosu python3 tzdata \
+      texlive-latex-base texlive-latex-recommended texlive-latex-extra \
+      texlive-publishers texlive-science texlive-fonts-recommended \
+      texlive-bibtex-extra biber latexmk \
+      texlive-xetex texlive-lang-chinese \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
