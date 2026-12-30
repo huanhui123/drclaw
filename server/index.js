@@ -1144,19 +1144,36 @@ app.get('/api/projects/:projectName/files/content', authenticateToken, async (re
             return res.status(404).json({ error: 'Project not found' });
         }
 
-        const resolved = path.isAbsolute(filePath)
+        const normalizedProjectRoot = path.resolve(projectRoot);
+        const normalizedRoot = normalizedProjectRoot + path.sep;
+        let resolved = path.isAbsolute(filePath)
             ? path.resolve(filePath)
-            : path.resolve(projectRoot, filePath);
-        const normalizedRoot = path.resolve(projectRoot) + path.sep;
+            : path.resolve(normalizedProjectRoot, filePath);
         if (!resolved.startsWith(normalizedRoot)) {
             return res.status(403).json({ error: 'Path must be under project root' });
         }
 
-        // Check if file exists
+        // Check if file exists; if not, resolve like the text endpoint so bare
+        // filenames (e.g. "main_elsarticle.pdf") still find nested files such
+        // as Publication/paper/main_elsarticle.pdf.
         try {
             await fsPromises.access(resolved);
         } catch (error) {
-            return res.status(404).json({ error: 'File not found' });
+            const lookup = path.relative(normalizedProjectRoot, resolved);
+            const candidate = await resolveProjectFilePath(normalizedProjectRoot, lookup);
+            if (candidate.candidates) {
+                return res.status(409).json({ error: 'Ambiguous file path', candidates: candidate.candidates });
+            }
+            if (candidate.resolved && candidate.resolved.startsWith(normalizedRoot)) {
+                try {
+                    await fsPromises.access(candidate.resolved);
+                    resolved = candidate.resolved;
+                } catch {
+                    return res.status(404).json({ error: 'File not found' });
+                }
+            } else {
+                return res.status(404).json({ error: 'File not found' });
+            }
         }
 
         // Get file extension and set appropriate content type
