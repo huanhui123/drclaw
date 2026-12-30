@@ -34,6 +34,7 @@
   },
   "preview": {
     "unsupported": "This file type cannot be previewed",
-    "unsupportedHint": "files are not supported for preview"
+    "unsupportedHint": "files are not supported for preview",
+    "downloadOnly": "This file cannot be previewed online. Download it to view."
   }
 }

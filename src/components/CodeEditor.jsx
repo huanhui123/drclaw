@@ -280,9 +280,11 @@ function MarkdownPreview({ content, onOpenLinkedFile, onDeleteLink }) {
 }
 
 const IMAGE_EXTENSIONS = new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico']);
+// Office documents cannot be rendered inline; show a download panel instead of
+// treating them as unsupported (which used to produce an empty download).
+const OFFICE_EXTENSIONS = new Set(['doc', 'docx', 'ppt', 'pptx', 'xls', 'xlsx', 'odt', 'ods', 'odp']);
 const UNSUPPORTED_EXTENSIONS = new Set([
   'zip', 'gz', 'tar', 'tgz', '7z', 'rar',
-  'ppt', 'pptx', 'doc', 'docx', 'xls', 'xlsx',
   'bin', 'exe', 'dll', 'npy', 'npz', 'pkl', 'pt', 'pth', 'ckpt', 'onnx',
 ]);
 
@@ -343,8 +345,9 @@ function CodeEditor({ file, onClose, projectPath, selectedProject = null, onStar
   const isHtmlFile = useMemo(() => fileExt === 'html' || fileExt === 'htm', [fileExt]);
   const isPdf = useMemo(() => fileExt === 'pdf', [fileExt]);
   const isImage = useMemo(() => IMAGE_EXTENSIONS.has(fileExt), [fileExt]);
+  const isOffice = useMemo(() => OFFICE_EXTENSIONS.has(fileExt), [fileExt]);
   const isUnsupported = useMemo(() => UNSUPPORTED_EXTENSIONS.has(fileExt), [fileExt]);
-  const isBinary = isPdf || isImage;
+  const isBinary = isPdf || isImage || isOffice;
   const supportsPreviewMode = useMemo(
     () => !isBinary && !isUnsupported && (isMarkdownFile || isJsonFile || isHtmlFile),
     [isBinary, isUnsupported, isMarkdownFile, isJsonFile, isHtmlFile],
@@ -845,7 +848,7 @@ function CodeEditor({ file, onClose, projectPath, selectedProject = null, onStar
     }
   };
 
-  const handleDownload = () => {
+  const handleDownload = async () => {
     if (blobUrl) {
       const a = document.createElement('a');
       a.href = blobUrl;
@@ -853,6 +856,24 @@ function CodeEditor({ file, onClose, projectPath, selectedProject = null, onStar
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
+      return;
+    }
+    // Unsupported binaries (zip, etc.) are not preloaded; fetch on demand so we
+    // download the real bytes instead of an empty text file.
+    if (isUnsupported || isBinary) {
+      try {
+        const blob = await api.getFileContentBlob(file.projectName, absoluteFilePath);
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = file.name;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch (error) {
+        console.error('Error downloading file:', error);
+      }
       return;
     }
     const blob = new Blob([content], { type: 'text/plain' });
@@ -1261,6 +1282,20 @@ function CodeEditor({ file, onClose, projectPath, selectedProject = null, onStar
             </div>
           ) : isPdf && blobUrl ? (
             <iframe src={blobUrl} className="w-full h-full border-0" title={file.name} />
+          ) : isOffice && blobUrl ? (
+            <div className="h-full flex flex-col items-center justify-center bg-muted/30 p-8 text-center">
+              <FileText className="w-12 h-12 text-muted-foreground/50 mb-3" />
+              <p className="text-sm font-medium text-foreground mb-1">{t('preview.downloadOnly')}</p>
+              <p className="text-xs text-muted-foreground mb-4">{file.name}</p>
+              <button
+                type="button"
+                onClick={handleDownload}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-md bg-blue-600 text-white hover:bg-blue-700 transition-colors"
+              >
+                <Download className="w-4 h-4" />
+                {t('actions.download')}
+              </button>
+            </div>
           ) : isImage && blobUrl ? (
             <div className="h-full overflow-auto flex items-center justify-center bg-muted/30 p-4">
               <img src={blobUrl} alt={file.name} className="max-w-full max-h-full object-contain rounded" />

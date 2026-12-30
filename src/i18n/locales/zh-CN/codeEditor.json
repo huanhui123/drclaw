@@ -34,6 +34,7 @@
   },
   "preview": {
     "unsupported": "无法预览此文件类型",
-    "unsupportedHint": "文件不支持预览"
+    "unsupportedHint": "文件不支持预览",
+    "downloadOnly": "该文件无法在线预览，请下载后查看"
   }
 }
