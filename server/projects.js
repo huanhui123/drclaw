@@ -1028,6 +1028,20 @@ async function extractProjectDirectory(projectName) {
 
 async function computeProjectDirectory(projectName) {
 
+  // The projects table stores the authoritative path (it survives loss of
+  // ~/.claude/project-config.json and does not rely on lossy dash decoding).
+  try {
+    const { projectDb } = await import('./database/db.js');
+    const projectRow = projectDb.getProjectById(projectName);
+    if (projectRow?.path && typeof projectRow.path === 'string' && projectRow.path.trim()) {
+      const dbPath = projectRow.path.trim();
+      projectDirectoryCache.set(projectName, dbPath);
+      return dbPath;
+    }
+  } catch (error) {
+    console.warn(`[projects] Failed to read project path from database for ${projectName}:`, error.message);
+  }
+
   // Check project config for originalPath (manually added projects via UI or platform)
   // This handles projects with dashes in their directory names correctly
   const config = await loadProjectConfig();
