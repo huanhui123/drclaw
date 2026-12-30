@@ -102,6 +102,15 @@ RUN APT_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=120 -o Acquire::h
       texlive-xetex texlive-lang-chinese \
  && rm -rf /var/lib/apt/lists/*
 
+# lmodern.sty (Latin Modern) ships outside texlive-fonts-recommended on
+# Debian but is required by many elsarticle/Elsevier templates. Kept in its
+# own layer so the heavy TeX Live layer above stays cached.
+RUN APT_OPTS="-o Acquire::Retries=10 -o Acquire::http::Timeout=120 -o Acquire::https::Timeout=120 -o Acquire::http::Pipeline-Depth=0" \
+ && sed -i "s|http://deb.debian.org|https://${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
+ && apt-get $APT_OPTS update \
+ && DEBIAN_FRONTEND=noninteractive apt-get $APT_OPTS install -y --no-install-recommends lmodern \
+ && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 ENV NODE_ENV=production \
