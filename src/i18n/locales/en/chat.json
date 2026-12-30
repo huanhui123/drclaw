@@ -688,5 +688,14 @@
     "setup": "Setup required",
     "ready": "No MCP setup",
     "configure": "Configure in Research Hub"
+  },
+  "permissionModes": {
+    "title": "Permission Mode",
+    "hint": "Click to change tool permission mode",
+    "locked": "Locked to Allow All for this session",
+    "default": { "label": "Default Mode", "desc": "Ask before Bash, writes and other actions; requests are denied after 55s without approval" },
+    "acceptEdits": { "label": "Accept Edits", "desc": "Automatically allow file edits and writes; Bash still asks for approval" },
+    "bypassPermissions": { "label": "Allow All", "desc": "Automatically allow every tool (Bash/Write/Edit, etc.) without prompts" },
+    "plan": { "label": "Plan Mode", "desc": "Only read-only tools (Read/LS/Grep, etc.); no file changes or commands" }
   }
 }

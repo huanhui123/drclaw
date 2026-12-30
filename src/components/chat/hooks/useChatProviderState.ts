@@ -199,6 +199,16 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
     }
   }, [permissionMode, provider, selectedSession?.id, getProviderPermissionModes, getProviderModeStorageKey]);
 
+  const changePermissionMode = useCallback((nextMode: PermissionMode) => {
+    const validModes = getProviderPermissionModes(provider);
+    if (!validModes.includes(nextMode)) return;
+    setPermissionMode(nextMode);
+    localStorage.setItem(getProviderModeStorageKey(provider), nextMode);
+    if (selectedSession?.id) {
+      localStorage.setItem(`permissionMode-${selectedSession.id}`, nextMode);
+    }
+  }, [provider, selectedSession?.id, getProviderPermissionModes, getProviderModeStorageKey]);
+
   return {
     provider,
     setProvider,
@@ -223,5 +233,6 @@ export function useChatProviderState({ selectedSession }: UseChatProviderStateAr
     pendingPermissionRequests,
     setPendingPermissionRequests,
     cyclePermissionMode,
+    changePermissionMode,
   };
 }

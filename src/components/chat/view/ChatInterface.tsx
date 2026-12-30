@@ -198,6 +198,7 @@ function ChatInterface({
     pendingPermissionRequests,
     setPendingPermissionRequests,
     cyclePermissionMode,
+    changePermissionMode,
   } = useChatProviderState({
     selectedSession,
   });
@@ -951,6 +952,7 @@ function ChatInterface({
           provider={provider}
           permissionMode={permissionMode}
           onModeSwitch={cyclePermissionMode}
+          onModeChange={changePermissionMode}
           codexModel={codexModel}
           geminiModel={geminiModel}
           thinkingMode={thinkingMode}

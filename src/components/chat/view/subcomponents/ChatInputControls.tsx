@@ -30,6 +30,7 @@ interface ChatInputControlsProps {
   hasInput: boolean;
   onClearInput: () => void;
   hideCommandMenu?: boolean;
+  hidePermissionMode?: boolean;
   compact?: boolean;
   configurationOnly?: boolean;
   statusOnly?: boolean;
@@ -54,6 +55,7 @@ export default function ChatInputControls({
   hasInput,
   onClearInput,
   hideCommandMenu,
+  hidePermissionMode = false,
   compact,
   configurationOnly = false,
   statusOnly = false,
@@ -62,7 +64,7 @@ export default function ChatInputControls({
 
   return (
     <>
-      {!configurationOnly && <button
+      {!configurationOnly && !hidePermissionMode && <button
         type="button"
         onClick={onModeSwitch ?? undefined}
         disabled={!onModeSwitch}

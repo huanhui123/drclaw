@@ -688,5 +688,14 @@
     "setup": "需要配置",
     "ready": "无需配置 MCP",
     "configure": "在研究中心配置"
+  },
+  "permissionModes": {
+    "title": "权限模式",
+    "hint": "点击切换工具权限模式",
+    "locked": "当前会话已锁定为全部允许",
+    "default": { "label": "默认模式", "desc": "执行 Bash、写入等操作前会弹出确认；55 秒未确认会自动拒绝" },
+    "acceptEdits": { "label": "编辑模式", "desc": "自动允许文件编辑与写入，Bash 等命令仍需确认" },
+    "bypassPermissions": { "label": "全部允许", "desc": "自动允许所有工具（Bash/Write/Edit 等），不再弹出确认" },
+    "plan": { "label": "计划模式", "desc": "只允许只读工具（Read/LS/Grep 等），禁止修改文件或执行命令" }
   }
 }

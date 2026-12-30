@@ -5,6 +5,7 @@ import { MicButton } from '../../../MicButton.jsx';
 import ImageAttachment from './ImageAttachment';
 import PermissionRequestsBanner from './PermissionRequestsBanner';
 import ChatInputControls from './ChatInputControls';
+import PermissionModeMenu from './PermissionModeMenu';
 
 import ReferencePicker from '../../../references/view/ReferencePicker';
 import PromptBadgeDropdown from './PromptBadgeDropdown';
@@ -110,6 +111,7 @@ interface ChatComposerProps {
   provider: Provider | string;
   permissionMode: PermissionMode | string;
   onModeSwitch: () => void;
+  onModeChange?: (mode: PermissionMode) => void;
   codexModel: string;
   geminiModel: string;
   thinkingMode: string;
@@ -204,6 +206,7 @@ export default function ChatComposer({
   provider,
   permissionMode,
   onModeSwitch,
+  onModeChange,
   codexModel,
   geminiModel,
   thinkingMode,
@@ -637,6 +640,12 @@ export default function ChatComposer({
                   <button type="button" onClick={() => setShowConfiguration(true)} aria-haspopup="dialog" aria-label={t('input.configuration')} className="chat-composer-model" title={t('input.configuration')}>
                     <span className="truncate">{currentModelLabel || t('input.configuration')}</span><ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   </button>
+            <PermissionModeMenu
+              provider={provider}
+              permissionMode={isAutoResearchScenario(attachedPrompt?.scenarioId) ? 'bypassPermissions' : permissionMode}
+              onModeChange={onModeChange}
+              locked={isAutoResearchScenario(attachedPrompt?.scenarioId)}
+            />
             <p id={keyboardHintId} className="sr-only">
               {sendByCtrlEnter ? t('input.hintText.ctrlEnter') : t('input.hintText.enter')}
             </p>
@@ -679,6 +688,7 @@ export default function ChatComposer({
 
                   <ChatInputControls
                     statusOnly
+                    hidePermissionMode
                     permissionMode={isAutoResearchScenario(attachedPrompt?.scenarioId) ? 'bypassPermissions' : permissionMode}
                     onModeSwitch={onModeSwitch}
                     provider={provider}
