@@ -253,7 +253,8 @@ function InsightContent({ children }: { children: string }) {
 // Detect file path patterns like "src/lib.rs:36", "README.md", "package.json"
 // Also matches known extensionless files like Dockerfile, Makefile, etc.
 const EXTENSIONLESS_FILES = /(?:Dockerfile|Makefile|Procfile|Gemfile|Rakefile|Vagrantfile|Brewfile|Guardfile|Justfile|Taskfile)$/;
-const FILE_PATH_RE = /^([\w./@\\-][\w./@ \\-]*\.\w{1,10})(:\d+)?$/;
+// Unicode-aware so non-ASCII file names (e.g. Chinese paper titles) are clickable too.
+const FILE_PATH_RE = /^([\p{L}\p{N}_.\/@\\-][\p{L}\p{N}_.\/@ \\-]*\.\w{1,10})(:\d+)?$/u;
 
 function isFilePath(text: string): boolean {
   const trimmed = text.trim();
