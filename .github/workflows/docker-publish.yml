@@ -78,6 +78,12 @@ jobs:
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
+          # Do not attach buildx provenance/SBOM attestations. They add an
+          # "unknown/unknown" manifest that references an OCI empty descriptor,
+          # which Aliyun ACR rejects on push ("unknown manifest class for
+          # application/vnd.oci.empty.v1+json").
+          provenance: false
+          sbom: false
           # Native modules compile inside the image, so a warm cache matters a lot.
           cache-from: type=gha
           cache-to: type=gha,mode=max
