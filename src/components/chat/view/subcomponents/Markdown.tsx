@@ -256,15 +256,23 @@ const EXTENSIONLESS_FILES = /(?:Dockerfile|Makefile|Procfile|Gemfile|Rakefile|Va
 // Unicode-aware so non-ASCII file names (e.g. Chinese paper titles) are clickable too.
 const FILE_PATH_RE = /^([\p{L}\p{N}_.\/@\\-][\p{L}\p{N}_.\/@ \\-]*\.\w{1,10})(:\d+)?$/u;
 
+// Path without spaces followed by extra metadata (e.g. "foo.docx   920 KB",
+// which the assistant often prints in single-line code blocks).
+const LEADING_FILE_PATH_RE = /^([\p{L}\p{N}_.\/@\\-]+\.\w{1,10})(:\d+)?(?:\s+.*)?$/u;
+
 function isFilePath(text: string): boolean {
   const trimmed = text.trim();
   return FILE_PATH_RE.test(trimmed) || EXTENSIONLESS_FILES.test(trimmed);
 }
 
-function parseFilePath(text: string): { filePath: string; line?: string } {
-  const match = text.trim().match(FILE_PATH_RE);
-  if (!match) return { filePath: text.trim() };
-  return { filePath: match[1], line: match[2] };
+function parseFilePath(text: string): { filePath: string; line?: string } | null {
+  const trimmed = text.trim();
+  const full = trimmed.match(FILE_PATH_RE);
+  if (full) return { filePath: full[1], line: full[2] };
+  const leading = trimmed.match(LEADING_FILE_PATH_RE);
+  if (leading) return { filePath: leading[1], line: leading[2] };
+  if (EXTENSIONLESS_FILES.test(trimmed)) return { filePath: trimmed };
+  return null;
 }
 
 const markdownComponents = {
@@ -357,8 +365,9 @@ export function Markdown({ children, className, onFileOpen }: MarkdownProps) {
         const looksMultiline = /[\r\n]/.test(raw);
         const shouldInline = inlineDetected || !looksMultiline;
 
-        if (shouldInline && isFilePath(raw)) {
-          const { filePath } = parseFilePath(raw);
+        const parsedPath = shouldInline ? parseFilePath(raw) : null;
+        if (parsedPath) {
+          const { filePath } = parsedPath;
           return (
             <span
               role="button"
